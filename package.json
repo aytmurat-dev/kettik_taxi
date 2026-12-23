@@ -23,6 +23,11 @@
     "deploy:staging": "vite build && npm run db:staging && wrangler deploy --env staging",
     "deploy:production": "vite build && npm run db:production && wrangler deploy --env production"
   },
+  "overrides": {
+    "@esbuild-kit/core-utils": {
+      "esbuild": "^0.25.0"
+    }
+  },
   "dependencies": {
     "drizzle-orm": "^0.45.4",
     "grammy": "^1.48.0",
