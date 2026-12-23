@@ -1,0 +1,46 @@
+{
+  "name": "kettik",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "vite build",
+    "dev": "vite build && wrangler dev --test-scheduled",
+    "typecheck": "tsc -p tsconfig.worker.json && tsc -p tsconfig.app.json",
+    "test": "vitest run",
+    "size": "node scripts/size.mjs",
+    "check": "npm run typecheck && npm run build && npm run size && npm test",
+    "e2e": "node scripts/e2e.mjs",
+    "load": "node scripts/load.mjs",
+    "texts": "node scripts/texts.mjs",
+    "qr": "node scripts/qr.mjs",
+    "db:generate": "drizzle-kit generate",
+    "db:local": "wrangler d1 migrations apply DB --local",
+    "db:staging": "wrangler d1 migrations apply DB --remote --env staging",
+    "db:production": "wrangler d1 migrations apply DB --remote --env production",
+    "deploy:staging": "vite build && npm run db:staging && wrangler deploy --env staging",
+    "deploy:production": "vite build && npm run db:production && wrangler deploy --env production"
+  },
+  "dependencies": {
+    "drizzle-orm": "^0.45.4",
+    "grammy": "^1.48.0",
+    "hono": "^5.0.5",
+    "preact": "^11.3.0"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261217.1",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^26.6.12",
+    "drizzle-kit": "^0.31.11",
+    "qrcode": "^1.5.4",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5",
+    "wrangler": "^4.177.0",
+    "ws": "^8.23.4",
+    "vitest": "^4.1.0",
+    "@cloudflare/vitest-plugin": "^1.13.2"
+  }
+}

@@ -1,0 +1,58 @@
+// Mahalliy sinov muhiti: wrangler dev + soxta Telegram serveri. Haqiqiy botga hech narsa ketmaydi.
+import { spawn, execFileSync } from "node:child_process";
+import { createHmac } from "node:crypto";
+import { createServer } from "node:http";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+export const TOKEN = "123456:TEST", SECRET = "local-secret", ADMIN = 1000;
+export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+export function initData(id, name = `U${id}`) {
+  const p = { auth_date: String(Math.floor(Date.now() / 1000)), query_id: "q", user: JSON.stringify({ id, first_name: name }) };
+  const key = createHmac("sha256", "WebAppData").update(TOKEN).digest();
+  const hash = createHmac("sha256", key).update(Object.entries(p).map(([k, v]) => `${k}=${v}`).sort().join("\n")).digest("hex");
+  return new URLSearchParams({ ...p, hash }).toString();
+}
+
+export async function startStack(port) {
+  const calls = []; let mid = 1;
+  const tg = createServer((req, res) => {
+    let b = ""; req.on("data", (d) => (b += d)).on("end", () => {
+      const method = req.url.split("/").pop();
+      calls.push({ method, body: JSON.parse(b || "{}"), at: Date.now() });
+      res.setHeader("content-type", "application/json");
+      res.end(JSON.stringify({ ok: true, result: method === "sendMessage" ? { message_id: ++mid } : true }));
+    });
+  }).listen(0, "127.0.0.1");
+  await new Promise((r) => tg.once("listening", r));
+  const dir = mkdtempSync(join(tmpdir(), "kettik-")), wr = "node_modules/wrangler/bin/wrangler.js";
+  const env = { ...process.env, CI: "1", WRANGLER_SEND_METRICS: "false", NO_PROXY: "127.0.0.1,localhost", no_proxy: "127.0.0.1,localhost" };
+  execFileSync("node", [wr, "d1", "migrations", "apply", "DB", "--local", "--persist-to", dir], { env, stdio: "pipe" });
+  const vars = { BOT_TOKEN: TOKEN, WEBHOOK_SECRET: SECRET, ADMIN_IDS: String(ADMIN), TG_API: `http://127.0.0.1:${tg.address().port}`, APP_URL: `http://localhost:${port}` };
+  const p = spawn("node", [wr, "dev", "--port", String(port), "--ip", "127.0.0.1", "--persist-to", dir, "--test-scheduled", "--show-interactive-dev-session=false",
+    ...Object.entries(vars).flatMap(([k, v]) => ["--var", `${k}:${v}`])], { env, stdio: "pipe" });
+  let log = ""; p.stdout.on("data", (d) => (log += d)); p.stderr.on("data", (d) => (log += d));
+  const base = `http://127.0.0.1:${port}`;
+  for (let i = 0; ; i++) {
+    if (await fetch(base).then((r) => r.ok, () => false)) break;
+    if (i > 60) { p.kill(); throw new Error(`wrangler dev ochilmadi:\n${log}`); }
+    await sleep(500);
+  }
+  let upd = 1;
+  const hook = (u) => fetch(`${base}/bot/webhook`, { method: "POST", headers: { "content-type": "application/json", "x-telegram-bot-api-secret-token": SECRET }, body: JSON.stringify({ update_id: upd++, ...u }) });
+  const who = (id) => ({ id, is_bot: false, first_name: `U${id}` });
+  const chat = (id) => ({ id, type: "private", first_name: `U${id}` });
+  return {
+    base, calls, log: () => log,
+    api: async (id, method, path, body) => {
+      const r = await fetch(`${base}/api${path}`, { method, headers: { authorization: `tma ${initData(id)}`, "content-type": "application/json" }, body: body && JSON.stringify(body) });
+      return { status: r.status, data: await r.json() };
+    },
+    contact: (id) => hook({ message: { message_id: 1, date: 1, chat: chat(id), from: who(id), contact: { phone_number: `99890${String(id).padStart(7, "0")}`, first_name: "x", user_id: id } } }),
+    press: (id, data) => hook({ callback_query: { id: String(upd), from: who(id), chat_instance: "1", data, message: { message_id: 5, date: 1, chat: chat(id), text: "x" } } }),
+    cron: () => fetch(`${base}/__scheduled?cron=*+*+*+*+*`),
+    async stop() { p.kill("SIGINT"); await new Promise((r) => { p.once("exit", r); setTimeout(r, 4000); }); tg.close(); rmSync(dir, { recursive: true, force: true }); },
+  };
+}

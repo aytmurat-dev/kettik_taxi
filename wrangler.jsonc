@@ -1,0 +1,37 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // Yuqori qism faqat kompyuterda ishlatish va testlar uchun.
+  // Sinov va asosiy muhit pastdagi "env" ichida: alohida bot, alohida baza.
+  "name": "kettik-local",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "single-page-application",
+    // Mini app fayllari Worker'ni ishga tushirmaydi: ular bepul
+    "run_worker_first": ["/api/*", "/bot/*"]
+  },
+  "triggers": { "crons": ["* * * * *"] },
+  "d1_databases": [{ "binding": "DB", "database_name": "kettik-local", "database_id": "local", "migrations_dir": "migrations" }],
+  "durable_objects": { "bindings": [{ "name": "HUB", "class_name": "Hub" }, { "name": "SENDER", "class_name": "Sender" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Hub", "Sender"] }],
+  "vars": { "ENVIRONMENT": "local", "BOT_USERNAME": "kettik_local_bot", "APP_URL": "http://localhost:8787", "ADMIN_IDS": "", "DO_HINT": "eeur" },
+  "env": {
+    "staging": {
+      "name": "kettik-staging",
+      "observability": { "enabled": true },
+      "triggers": { "crons": ["* * * * *"] },
+      "d1_databases": [{ "binding": "DB", "database_name": "kettik-staging", "database_id": "STAGING_DATABASE_ID", "migrations_dir": "migrations" }],
+      "durable_objects": { "bindings": [{ "name": "HUB", "class_name": "Hub" }, { "name": "SENDER", "class_name": "Sender" }] },
+      "vars": { "ENVIRONMENT": "staging", "BOT_USERNAME": "STAGING_BOT_USERNAME", "APP_URL": "https://kettik-staging.SUBDOMAIN.workers.dev", "ADMIN_IDS": "", "DO_HINT": "eeur" }
+    },
+    "production": {
+      "name": "kettik",
+      "observability": { "enabled": true },
+      "triggers": { "crons": ["* * * * *"] },
+      "d1_databases": [{ "binding": "DB", "database_name": "kettik", "database_id": "PRODUCTION_DATABASE_ID", "migrations_dir": "migrations" }],
+      "durable_objects": { "bindings": [{ "name": "HUB", "class_name": "Hub" }, { "name": "SENDER", "class_name": "Sender" }] },
+      "vars": { "ENVIRONMENT": "production", "BOT_USERNAME": "PRODUCTION_BOT_USERNAME", "APP_URL": "https://kettik.SUBDOMAIN.workers.dev", "ADMIN_IDS": "", "DO_HINT": "eeur" }
+    }
+  }
+}

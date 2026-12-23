@@ -1,0 +1,4 @@
+# Nusxa oling: cp .dev.vars.example .dev.vars   (.dev.vars GitHub'ga ketmaydi)
+BOT_TOKEN=123456:TEST
+WEBHOOK_SECRET=local-secret
+ADMIN_IDS=1000

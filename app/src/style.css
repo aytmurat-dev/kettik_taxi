@@ -1,0 +1,49 @@
+@import "tailwindcss" source("../src");
+
+@theme {
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --color-bg: var(--bg);
+  --color-card: var(--card);
+  --color-ink: var(--ink);
+  --color-dim: var(--dim);
+  --color-line: var(--line);
+  --color-link: var(--link);
+  --color-danger: var(--danger);
+  --color-ok: var(--ok);
+  --color-taxi: #ffc62b;
+  --color-tar: #1d1a12;
+}
+/* Ranglar Telegram mavzusidan olinadi; taksi sarig'i ilovaning o'z rangi */
+:root {
+  color-scheme: light;
+  --bg: var(--tg-theme-secondary-bg-color, #f0efeb);
+  --card: var(--tg-theme-section-bg-color, var(--tg-theme-bg-color, #ffffff));
+  --ink: var(--tg-theme-text-color, #1c1b18);
+  --dim: color-mix(in srgb, var(--ink) 64%, var(--card));
+  --line: color-mix(in srgb, var(--ink) 13%, transparent);
+  --link: var(--tg-theme-link-color, #1f6fd0);
+  --danger: #c5281c;
+  --ok: #1c7a43;
+}
+:root[data-dark] {
+  color-scheme: dark;
+  --bg: var(--tg-theme-secondary-bg-color, #131210);
+  --card: var(--tg-theme-section-bg-color, var(--tg-theme-bg-color, #201f1b));
+  --ink: var(--tg-theme-text-color, #f4f2ea);
+  --link: var(--tg-theme-link-color, #7cb8ff);
+  --danger: #ff8478;
+  --ok: #63cf8d;
+}
+@layer base {
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--ink); overscroll-behavior-y: none; -webkit-tap-highlight-color: transparent; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button { cursor: pointer; touch-action: manipulation; }
+  :focus-visible { outline: 3px solid var(--link); outline-offset: 2px; }
+  input, select, textarea { font-size: max(16px, 1rem); } /* iPhone'da maydonga bosilganda ekran kattalashmaydi */
+}
+@utility field {
+  width: 100%; min-height: 3rem; padding: .625rem .875rem; border-radius: .75rem; border: 1px solid var(--line); background: var(--card);
+}
+@utility safe-b { padding-bottom: max(.5rem, env(safe-area-inset-bottom), var(--tg-safe-area-inset-bottom, 0px)); }
+@utility nums { font-variant-numeric: tabular-nums; }

@@ -1,0 +1,12 @@
+import { applyD1Migrations, reset } from "cloudflare:test";
+import { env } from "cloudflare:workers";
+import { beforeEach, vi } from "vitest";
+import { telegram } from "./helpers";
+
+beforeEach(async () => {
+  vi.restoreAllMocks();
+  await reset();
+  await applyD1Migrations(env.DB, (env as unknown as { MIGRATIONS: Parameters<typeof applyD1Migrations>[1] }).MIGRATIONS);
+  telegram.reset();
+  vi.spyOn(globalThis, "fetch").mockImplementation(telegram.fetch as typeof fetch);
+});

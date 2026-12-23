@@ -1,0 +1,51 @@
+import { hub, nowSec, sender, type Env } from "./env";
+import { LISTED, loadRows, publish } from "./posts";
+import { checkUsage } from "./usage";
+
+const WARN = "(SELECT CAST(value AS INTEGER) * 60 FROM settings WHERE key = 'warn')";
+const ADD = "INSERT OR IGNORE INTO outbox (user_id, kind, prio, payload, dedupe, not_before, expires_at, created_at)";
+
+/** Har daqiqa: ogohlantirish va muddati tugaganlarni yopish. Bitta tranzaksiyada. */
+export async function tick(env: Env, now = nowSec()) {
+  const db = env.DB;
+  const res = await db.batch([
+    // Har muddat uchun so'rov bir marta: kalitda tugash vaqti bor
+    db.prepare(`${ADD} SELECT p.owner_id, 'ask', 1, json_object('post', p.id, 'exp', p.expires_at), 'ask:' || p.id || ':' || p.expires_at, ?1, p.expires_at, ?1
+      FROM posts p JOIN users u ON u.id = p.owner_id
+      WHERE ${LISTED} AND p.expires_at > ?1 AND p.expires_at <= ?1 + ${WARN} AND u.bot_ok = 1`).bind(now),
+    db.prepare(`${ADD} SELECT p.owner_id, 'expired', 2, json_object('post', p.id), 'exp:' || p.id, ?1, ?1 + 7200, ?1
+      FROM posts p JOIN users u ON u.id = p.owner_id WHERE ${LISTED} AND p.expires_at <= ?1 AND u.bot_ok = 1`).bind(now),
+    db.prepare(`UPDATE group_messages SET want_rev = want_rev + 1 WHERE post_id IN (SELECT id FROM posts WHERE status <> 'closed' AND expires_at <= ?)`).bind(now),
+    db.prepare(`UPDATE posts SET status = 'closed', close_reason = 'expired', rev = rev + 1, updated_at = ?1, last_key = NULL
+      WHERE status <> 'closed' AND expires_at <= ?1 RETURNING id`).bind(now),
+    db.prepare(`SELECT EXISTS (SELECT 1 FROM outbox WHERE status = 'pending' AND not_before <= ?1 AND expires_at > ?1)
+      OR EXISTS (SELECT 1 FROM group_messages WHERE want_rev > shown_rev AND next_at <= ?1) AS due`).bind(now),
+  ]);
+  const closed = (res[3].results as { id: number }[]).map((r) => r.id);
+  if (closed.length) await publish(env, await loadRows(env, closed));
+  else if ((res[4].results[0] as { due: number }).due) await sender(env).kick();
+  return closed;
+}
+
+/** Eski ma'lumotlarni oz-ozdan tozalash (yozish limitini birdan yemaslik uchun) */
+export async function cleanup(env: Env, now = nowSec()) {
+  const db = env.DB;
+  await db.batch([
+    // Eng eski qatorlar id bo'yicha boshida turadi: jadval to'liq o'qilmaydi
+    db.prepare("DELETE FROM posts WHERE id IN (SELECT id FROM (SELECT id, status, created_at FROM posts ORDER BY id LIMIT 200) WHERE status = 'closed' AND created_at < ?)").bind(now - 90 * 86400),
+    db.prepare("DELETE FROM outbox WHERE id IN (SELECT id FROM (SELECT id, created_at FROM outbox ORDER BY id LIMIT 500) WHERE created_at < ?)").bind(now - 2 * 86400),
+    db.prepare("DELETE FROM phone_views WHERE created_at < ?").bind(now - 86400),
+    // O'chirilgan hisob bir kundan keyin e'lonlari bilan butunlay yo'qoladi
+    db.prepare("DELETE FROM users WHERE id IN (SELECT id FROM users WHERE deleted_at < ? LIMIT 20)").bind(now - 86400),
+    db.prepare("DELETE FROM counters WHERE day < date(?, 'unixepoch')").bind(now - 90 * 86400),
+    db.prepare("DELETE FROM admin_log WHERE created_at < ?").bind(now - 365 * 86400),
+  ]);
+}
+
+export async function scheduled(env: Env, at: number) {
+  await tick(env, at);
+  const minute = Math.floor(at / 60) % 60;
+  if (minute % 10 === 0) await hub(env).resync();
+  if (minute === 5) await checkUsage(env, at);
+  if (minute === 35) await cleanup(env, at);
+}
