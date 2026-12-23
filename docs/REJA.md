@@ -405,8 +405,8 @@ D1 bepul tarifda [kuniga 5 million qator o’qish va 100 000 qator yozish](https
 - [ ] Nókis va Kegeylidagi aniq bekatlar qaysilar?
 - [ ] Admin kimlar bo’ladi?
 - [ ] Qaysi guruhlarga bot qo’shiladi?
-- [ ] Yo’lovchi raqami faqat haydovchilarga ko’rinishi ma’qulmi?
-- [ ] Aniq soatli e’londa 1,5 soat jo’nash vaqtidan hisoblanishi ma’qulmi?
+- [x] Yo’lovchi raqami faqat haydovchilarga ko’rinishi ma’qulmi? Ha, tasdiqlandi (2026-12-23).
+- [x] Aniq soatli e’londa 1,5 soat jo’nash vaqtidan hisoblanishi ma’qulmi? Ha, tasdiqlandi (2026-12-23).
 
 ## Manbalar
 
