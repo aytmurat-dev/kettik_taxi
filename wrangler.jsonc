@@ -21,9 +21,9 @@
       "name": "kettik-staging",
       "observability": { "enabled": true },
       "triggers": { "crons": ["* * * * *"] },
-      "d1_databases": [{ "binding": "DB", "database_name": "kettik-staging", "database_id": "STAGING_DATABASE_ID", "migrations_dir": "migrations" }],
+      "d1_databases": [{ "binding": "DB", "database_name": "kettik-staging", "database_id": "983aa014-d505-454b-a319-3d345607aa4b", "migrations_dir": "migrations" }],
       "durable_objects": { "bindings": [{ "name": "HUB", "class_name": "Hub" }, { "name": "SENDER", "class_name": "Sender" }] },
-      "vars": { "ENVIRONMENT": "staging", "BOT_USERNAME": "STAGING_BOT_USERNAME", "APP_URL": "https://kettik-staging.SUBDOMAIN.workers.dev", "ADMIN_IDS": "", "DO_HINT": "eeur" }
+      "vars": { "ENVIRONMENT": "staging", "BOT_USERNAME": "kettik_taxi_test_bot", "APP_URL": "https://kettik-staging.kettik-taxi.workers.dev", "ADMIN_IDS": "8610042677", "DO_HINT": "eeur" }
     },
     "production": {
       "name": "kettik",
@@ -31,7 +31,7 @@
       "triggers": { "crons": ["* * * * *"] },
       "d1_databases": [{ "binding": "DB", "database_name": "kettik", "database_id": "PRODUCTION_DATABASE_ID", "migrations_dir": "migrations" }],
       "durable_objects": { "bindings": [{ "name": "HUB", "class_name": "Hub" }, { "name": "SENDER", "class_name": "Sender" }] },
-      "vars": { "ENVIRONMENT": "production", "BOT_USERNAME": "PRODUCTION_BOT_USERNAME", "APP_URL": "https://kettik.SUBDOMAIN.workers.dev", "ADMIN_IDS": "", "DO_HINT": "eeur" }
+      "vars": { "ENVIRONMENT": "production", "BOT_USERNAME": "PRODUCTION_BOT_USERNAME", "APP_URL": "https://kettik.kettik-taxi.workers.dev", "ADMIN_IDS": "", "DO_HINT": "eeur" }
     }
   }
 }

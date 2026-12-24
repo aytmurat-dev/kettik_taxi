@@ -8,7 +8,8 @@ export interface TgUser { id: number; first_name?: string; last_name?: string; a
 
 /** Telegram initData imzosini tekshiradi. Soxta yoki eskirgan bo'lsa null. */
 export async function verifyInitData(raw: string, token: string, now: number): Promise<TgUser | null> {
-  if (!raw || raw.length > 8192) return null;
+  // Token hali kiritilmagan bo'lsa kalit bo'sh bo'ladi va imzoni istagan odam yasay oladi
+  if (!token || !raw || raw.length > 8192) return null;
   const q = new URLSearchParams(raw);
   const hash = q.get("hash");
   if (!hash || !/^[0-9a-f]{64}$/.test(hash)) return null;

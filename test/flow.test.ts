@@ -1,5 +1,6 @@
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
+import { verifyInitData } from "../worker/auth";
 import { applyOp } from "../worker/posts";
 import { nowSec } from "../worker/env";
 import { DAY, dateOf } from "../shared/time";
@@ -15,6 +16,9 @@ describe("Faza 1: kirish va ro'yxatdan o'tish", () => {
     expect(await get((await initData(1)).replace("U1", "U2"))).toBe(401);
     expect(await get(await initData(1, { at: nowSec() - DAY - 10 }))).toBe(401);
     expect(await get("")).toBe(401);
+  });
+  it("BOT_TOKEN kiritilmagan bo'lsa hech kim kira olmaydi", async () => {
+    expect(await verifyInitData(await initData(1, { token: "" }), undefined as never, nowSec())).toBeNull();
   });
   it("webhook kalitsiz rad etiladi", async () => {
     expect((await hook({}, "wrong")).status).toBe(401);
