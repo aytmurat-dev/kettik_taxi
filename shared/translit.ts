@@ -13,9 +13,9 @@ const isUp = (c: string) => c !== c.toLowerCase();
 export function toCyr(s: string): string {
   let out = "";
   for (let i = 0; i < s.length; i++) {
-    // {n} ko'rinishidagi o'rinbosarlar o'zgarmaydi
-    if (s[i] === "{") {
-      const end = s.indexOf("}", i);
+    // {n} ko'rinishidagi o'rinbosarlar va <b> kabi teglar o'zgarmaydi
+    if (s[i] === "{" || s[i] === "<") {
+      const end = s.indexOf(s[i] === "{" ? "}" : ">", i);
       if (end > 0) { out += s.slice(i, end + 1); i = end; continue; }
     }
     const c = s[i];

@@ -4,7 +4,7 @@ Har biri 30–40 soniya. Ekran yozuvi ustidan o'qiladi. Qoraqalpoqchaga o'girib,
 
 ## Haydovchi
 
-1. Botni oching, «Ilovanı ashıw» tugmasini bosing. Alifboni va «Aydawshı»ni tanlang.
+1. Botni oching, «🚕 Taksi» tugmasini bosing. Alifboni va «Aydawshı»ni tanlang.
 2. «Nomerdi jiberiw»ni bosing, mashina ma'lumotini kiriting.
 3. «Daǵazam» → «Daǵaza beriw»: qayerdan, qayerga, nechta bo'sh joy.
 4. Odam o'tirsa **+1**, tushib qolsa **−1**. Bu tugmalar bot chatida ham bor, ilovani ochish shart emas.

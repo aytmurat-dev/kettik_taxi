@@ -66,7 +66,7 @@ export const APP = {
   blocked_t: "Akkaunt bloklanǵan", blocked_d: "Bul qátelik dep oylasańız, adminge jazıń.",
   limit_t: "Xızmet 05:00 de tiklenedi", limit_d: "Búgingi biypul limit tawsıldı. Tómende aqırǵı saqlanǵan dizim.",
   offline_t: "Baylanıs joq", offline_d: "Internetti tekserip, qayta urınıń.",
-  e_auth: "Sessiya eskirgen. Ilovanı Telegramnan qayta ashıń.", e_net: "Baylanıs joq. Qayta urınıń.", e_limit: "Xızmet 05:00 de tiklenedi.",
+  e_auth: "Sessiya eskirgen. Qosımshanı Telegramnan qayta ashıń.", e_net: "Baylanıs joq. Qayta urınıń.", e_limit: "Xızmet 05:00 de tiklenedi.",
   e_bad: "Maǵlıwmat tolıq emes.", e_server: "Qátelik shıqtı. Qayta urınıń.", e_gone: "Bul daǵaza jabılǵan.",
   e_seats: "Orın sanı ózgermedi.", e_rate_post: "Bir saatta 5 daǵazadan artıq beriwge bolmaydı.", e_rate_phone: "Bir saatta 30 nomerden artıq ashıwǵa bolmaydı.",
   e_past: "Bul waqıt ótip ketken.", e_same: "Eki tárepte bir bándirgi turıptı.", e_plate: "Nomer úlgisi: 95 A 123 BC",
@@ -75,10 +75,10 @@ export const APP = {
 } as const;
 
 export const BOT = {
-  start: "<b>Kettik</b>: rayonlar aralıq taksiler bir dizimde.\n\nKim házir qay jaqqa júrip atır hám neshe orın qaldı, ilovadan kóriń.",
-  open: "Ilovanı ashıw", menu: "Kettik",
-  phone_ok: "✅ Nomerińiz qabıl etildi. Ilovaǵa qaytıń.",
-  phone_foreign: "Bul basqa adamnıń nomeri. Ilovadaǵı «Nomerdi jiberiw» túymesin basıń.",
+  start: "<b>Kettik</b>: rayonlar aralıq taksiler bir dizimde.\n\nKim házir qay jaqqa júrip atır hám neshe orın qaldı, qosımshadan kóriń.",
+  open: "Qosımshanı ashıw", b_app: "🚕 Taksi",
+  phone_ok: "✅ Nomerińiz qabıl etildi. Qosımshaǵa qaytıń.",
+  phone_foreign: "Bul basqa adamnıń nomeri. Qosımshadaǵı «Nomerdi jiberiw» túymesin basıń.",
   phone_blocked: "Bul nomer yamasa akkaunt bloklanǵan.",
   now: "Házir, tolsa ketemen", now_p: "Házir", today: "Búgin", tomorrow: "Erteń", deal: "Kelisiledi", sum: "{n} sum",
   left_n: "{n} orın qaldı", full: "TOLDI", closed: "Jabıldı", people: "{n} adam",

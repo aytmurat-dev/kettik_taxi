@@ -39,7 +39,7 @@ export function makeBot(env: Env, wait: (p: Promise<unknown>) => void) {
   dm.command("start", async (ctx) => {
     const a = await alphabet(ctx.from.id);
     await env.DB.prepare("UPDATE users SET bot_ok = 1 WHERE id = ? AND bot_ok = 0").bind(ctx.from.id).run();
-    await ctx.reply(bt(a, "start"), { parse_mode: "HTML", reply_markup: new InlineKeyboard().webApp(bt(a, "open"), env.APP_URL) });
+    await ctx.reply(bt(a, "start"), { parse_mode: "HTML", reply_markup: new InlineKeyboard().webApp(bt(a, "b_app"), env.APP_URL) });
   });
   dm.on("message:contact", async (ctx) => {
     const c = ctx.message.contact, a = await alphabet(ctx.from.id);
@@ -51,7 +51,7 @@ export function makeBot(env: Env, wait: (p: Promise<unknown>) => void) {
   });
   dm.on("message", async (ctx) => {
     const a = await alphabet(ctx.from.id);
-    await ctx.reply(bt(a, "open"), { reply_markup: new InlineKeyboard().webApp(bt(a, "open"), env.APP_URL) });
+    await ctx.reply(bt(a, "open"), { reply_markup: new InlineKeyboard().webApp(bt(a, "b_app"), env.APP_URL) });
   });
 
   bot.on("callback_query:data", async (ctx) => {
@@ -84,7 +84,7 @@ export async function setupBot(env: Env) {
   await api.setWebhook(`${env.APP_URL}/bot/webhook`, {
     secret_token: env.WEBHOOK_SECRET, allowed_updates: ["message", "callback_query", "my_chat_member"], max_connections: 20,
   });
-  await api.setChatMenuButton({ menu_button: { type: "web_app", text: bt("lat", "menu"), web_app: { url: env.APP_URL } } });
+  await api.setChatMenuButton({ menu_button: { type: "web_app", text: bt("lat", "b_app"), web_app: { url: env.APP_URL } } });
   await api.setMyCommands([{ command: "start", description: bt("lat", "open") }], { scope: { type: "all_private_chats" } });
   const me = await api.getMe();
   if (me.username !== env.BOT_USERNAME) throw new Error(`BOT_USERNAME noto'g'ri: sozlamada ${env.BOT_USERNAME}, aslida ${me.username}`);

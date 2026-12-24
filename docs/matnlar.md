@@ -167,7 +167,7 @@ Bu fayl avtomatik yaratiladi (`npm run texts`). Matnni o'zgartirish uchun `share
 | limit_d | Búgingi biypul limit tawsıldı. Tómende aqırǵı saqlanǵan dizim. | Бүгинги бийпул лимит таўсылды. Төменде ақырғы сақланған дизим. |
 | offline_t | Baylanıs joq | Байланыс жоқ |
 | offline_d | Internetti tekserip, qayta urınıń. | Ынтернетти тексерип, қайта урының. |
-| e_auth | Sessiya eskirgen. Ilovanı Telegramnan qayta ashıń. | Сессия ескирген. Ылованы Телеграмнан қайта ашың. |
+| e_auth | Sessiya eskirgen. Qosımshanı Telegramnan qayta ashıń. | Сессия ескирген. Қосымшаны Телеграмнан қайта ашың. |
 | e_net | Baylanıs joq. Qayta urınıń. | Байланыс жоқ. Қайта урының. |
 | e_limit | Xızmet 05:00 de tiklenedi. | Хызмет 05:00 де тикленеди. |
 | e_bad | Maǵlıwmat tolıq emes. | Мағлыўмат толық емес. |
@@ -191,11 +191,11 @@ Bu fayl avtomatik yaratiladi (`npm run texts`). Matnni o'zgartirish uchun `share
 
 | Kalit | Latın | Кирилл |
 | --- | --- | --- |
-| start | <b>Kettik</b>: rayonlar aralıq taksiler bir dizimde. ⏎  ⏎ Kim házir qay jaqqa júrip atır hám neshe orın qaldı, ilovadan kóriń. | <б>Кеттик</б>: районлар аралық таксилер бир дизимде. ⏎  ⏎ Ким ҳәзир қай жаққа жүрип атыр ҳәм неше орын қалды, иловадан көриң. |
-| open | Ilovanı ashıw | Ылованы ашыў |
-| menu | Kettik | Кеттик |
-| phone_ok | ✅ Nomerińiz qabıl etildi. Ilovaǵa qaytıń. | ✅ Номериңиз қабыл етилди. Ыловаға қайтың. |
-| phone_foreign | Bul basqa adamnıń nomeri. Ilovadaǵı «Nomerdi jiberiw» túymesin basıń. | Бул басқа адамның номери. Ыловадағы «Номерди жибериў» түймесин басың. |
+| start | <b>Kettik</b>: rayonlar aralıq taksiler bir dizimde. ⏎  ⏎ Kim házir qay jaqqa júrip atır hám neshe orın qaldı, qosımshadan kóriń. | <b>Кеттик</b>: районлар аралық таксилер бир дизимде. ⏎  ⏎ Ким ҳәзир қай жаққа жүрип атыр ҳәм неше орын қалды, қосымшадан көриң. |
+| open | Qosımshanı ashıw | Қосымшаны ашыў |
+| b_app | 🚕 Taksi | 🚕 Такси |
+| phone_ok | ✅ Nomerińiz qabıl etildi. Qosımshaǵa qaytıń. | ✅ Номериңиз қабыл етилди. Қосымшаға қайтың. |
+| phone_foreign | Bul basqa adamnıń nomeri. Qosımshadaǵı «Nomerdi jiberiw» túymesin basıń. | Бул басқа адамның номери. Қосымшадағы «Номерди жибериў» түймесин басың. |
 | phone_blocked | Bul nomer yamasa akkaunt bloklanǵan. | Бул номер ямаса аккаунт блокланған. |
 | now | Házir, tolsa ketemen | Ҳәзир, толса кетемен |
 | now_p | Házir | Ҳәзир |

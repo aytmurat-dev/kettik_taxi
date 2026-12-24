@@ -41,6 +41,7 @@ describe("alifbo", () => {
     expect(toCyr("Jolawshı, Aydawshı, qayta ashıń")).toBe("Жолаўшы, Айдаўшы, қайта ашың");
   });
   it("o'zgaruvchi va ismlar o'zgarmaydi", () => expect(tr("{to}: {n} adam", "cyr", { to: "Cobalt", n: 3 })).toBe("Cobalt: 3 адам"));
+  it("HTML teglar o'zgarmaydi: aks holda Telegram xabarni rad etadi", () => expect(tr(BOT.start, "cyr")).toContain("<b>Кеттик</b>"));
   it("kirill matnlarda lotin harf qolmaydi", () => {
     for (const [k, v] of Object.entries({ ...APP, ...BOT, ...ADMIN })) {
       const s = toCyr(v).replace(/\{\w+\}|<\/?\w+>/g, "");
