@@ -32,7 +32,6 @@ export const toPost = (r: Row): Post => ({
 export const toMine = (r: Row): MyPost => ({ ...toPost(r), status: r.status, key: r.last_key });
 
 const DURATION = "(SELECT CAST(value AS INTEGER) * 60 FROM settings WHERE key = 'duration')";
-export const placeholders = (n: number) => Array(n).fill("?").join(",");
 
 /** O'zgargan e'lonlarni jonli ro'yxatga va Telegramdagi nusxalariga tarqatadi */
 export async function publish(env: Env, rows: Row[]) {
@@ -182,7 +181,8 @@ export async function applyOp(env: Env, uid: number, postId: number, op: Op, key
     db.prepare(`SELECT 1 FROM post_events WHERE post_id = ? AND key = ?`).bind(postId, key),
     db.prepare(`UPDATE posts SET ${o.set}, rev = rev + 1, updated_at = ?1, last_key = ?2
       WHERE id = ?3 AND owner_id = ?4 AND status <> 'closed' AND ${o.where}
-        AND NOT EXISTS (SELECT 1 FROM post_events WHERE post_id = ?3 AND key = ?2) RETURNING id`).bind(now, key, postId, uid),
+        AND NOT EXISTS (SELECT 1 FROM post_events WHERE post_id = ?3 AND key = ?2)
+        AND (SELECT count(*) FROM post_events WHERE post_id = ?3 AND created_at > ?1 - 60) < ${LIMITS.opsPerMinute} RETURNING id`).bind(now, key, postId, uid),
     db.prepare(`INSERT OR IGNORE INTO post_events (post_id, key, actor_id, action, created_at)
       SELECT id, ?1, owner_id, ?2, ?3 FROM posts WHERE id = ?4 AND owner_id = ?5 AND last_key = ?1`).bind(key, op, now, postId, uid),
     db.prepare(`UPDATE group_messages SET want_rev = (SELECT rev FROM posts WHERE id = ?1)

@@ -2,7 +2,7 @@ import { DurableObject } from "cloudflare:workers";
 import { LIMITS } from "../shared/rules";
 import { utcDay } from "../shared/time";
 import { hub, nowSec, type Env } from "./env";
-import { SELECT_POST, type Row } from "./posts";
+import { loadRows, type Row } from "./posts";
 import { askMessage, controlPost, expiredMessage, groupPost, loadPlaces, matchMessage, type PlaceMap } from "./render";
 import { message, tg, type TgResult } from "./telegram";
 
@@ -49,11 +49,7 @@ export class Sender extends DurableObject<Env> {
     if (!this.places || now - this.places.at > 60) this.places = { at: now, map: await loadPlaces(this.env) };
     return this.places.map;
   }
-  private async rows(ids: number[]) {
-    if (!ids.length) return new Map<number, Row>();
-    const r = await this.env.DB.prepare(`${SELECT_POST} WHERE p.id IN (SELECT value FROM json_each(?))`).bind(JSON.stringify(ids)).all<Row>();
-    return new Map(r.results.map((x) => [x.id, x]));
-  }
+  private async rows(ids: number[]) { return new Map((await loadRows(this.env, ids)).map((x) => [x.id, x])); }
   private async pause(sec: number) { await this.ctx.storage.put("paused", nowSec() + Math.min(Math.max(sec, 1), 3600)); }
   private count(n: number, now: number) {
     return this.env.DB.prepare(`INSERT INTO counters (day, name, value) VALUES (?, 'bot', ?) ON CONFLICT (day, name) DO UPDATE SET value = value + excluded.value`).bind(utcDay(now), n);

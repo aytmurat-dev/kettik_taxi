@@ -49,6 +49,13 @@ describe("Faza 1: kirish va ro'yxatdan o'tish", () => {
     await api(ADMIN, "PATCH", "/admin/stops/1", { hidden: true });
     expect((await boot(1, a.places!.v)).places!.stops[0].off).toBe(1);
   });
+  it("tuman nomi o'zgarsa yoqilgani saqlanadi, alohida o'chiriladi", async () => {
+    await api(ADMIN, "PATCH", "/admin/districts/2", { lat: "Kegeyli r.", cyr: "Кегейли р." });
+    const d = (await api(ADMIN, "GET", "/admin/places")).data.districts.find((x: { id: number }) => x.id === 2);
+    expect(d).toMatchObject({ lat: "Kegeyli r.", cyr: "Кегейли р.", enabled: 1 });
+    await api(ADMIN, "PATCH", "/admin/districts/2", { enabled: false });
+    expect((await boot(1)).places!.districts.find((x) => x.id === 2)).toMatchObject({ lat: "Kegeyli r.", off: 1 });
+  });
   it("bekatlar tartibini o'zgartirish", async () => {
     await api(ADMIN, "PUT", "/admin/stops/order", { ids: [2, 1] });
     expect((await boot(1)).places!.stops.filter((s) => s.d === 1).map((s) => s.id)).toEqual([2, 1]);
@@ -106,6 +113,12 @@ describe("Faza 2: e'lonlar", () => {
     const r = await Promise.all([op(1, post.id, "take", key), op(1, post.id, "take", key), op(1, post.id, "take", key)]);
     expect(r.map((x) => x.data.result).sort()).toEqual(["dup", "dup", "ok"]);
     await op(1, post.id, "free"); await op(1, post.id, "take", key);
+    expect((await boot(1)).mine[0].free).toBe(4);
+  });
+  it("bitta e'longa daqiqasiga 20 tadan ortiq amal o'tmaydi", async () => {
+    await driver(1); const { post } = (await taxi(1)).data;
+    for (let i = 0; i < 10; i++) { await op(1, post.id, "take"); await op(1, post.id, "free"); }
+    expect((await op(1, post.id, "take")).data.result).toBe("no");
     expect((await boot(1)).mine[0].free).toBe(4);
   });
   it("birovning e'loniga tegib bo'lmaydi", async () => {

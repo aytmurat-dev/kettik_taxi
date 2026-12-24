@@ -2,7 +2,8 @@
 import { spawn, execFileSync } from "node:child_process";
 import { createHmac } from "node:crypto";
 import { createServer } from "node:http";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync } from "node:fs";
+import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -53,6 +54,11 @@ export async function startStack(port) {
     contact: (id) => hook({ message: { message_id: 1, date: 1, chat: chat(id), from: who(id), contact: { phone_number: `99890${String(id).padStart(7, "0")}`, first_name: "x", user_id: id } } }),
     press: (id, data) => hook({ callback_query: { id: String(upd), from: who(id), chat_instance: "1", data, message: { message_id: 5, date: 1, chat: chat(id), text: "x" } } }),
     cron: () => fetch(`${base}/__scheduled?cron=*+*+*+*+*`),
-    async stop() { p.kill("SIGINT"); await new Promise((r) => { p.once("exit", r); setTimeout(r, 4000); }); tg.close(); rmSync(dir, { recursive: true, force: true }); },
+    async stop() {
+      // Windows'da signal faqat wrangler'ni o'ldiradi, workerd esa papkani band qilib qoladi
+      const exit = new Promise((r) => { p.once("exit", r); setTimeout(r, 4000); });
+      if (process.platform === "win32") execFileSync("taskkill", ["/pid", String(p.pid), "/T", "/F"], { stdio: "ignore" }); else p.kill("SIGINT");
+      await exit; tg.close(); await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+    },
   };
 }

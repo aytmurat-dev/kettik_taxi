@@ -1,12 +1,9 @@
-import { and, asc, desc, eq, sql } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/d1";
 import { Hono } from "hono";
 import { clean, int, normPlate } from "../shared/rules";
 import { TZ, dateOf, utcDay } from "../shared/time";
 import type { Ctx } from "./api";
 import { ApiError, adminIds, body, hub, nowSec, type Env } from "./env";
 import { SELECT_POST, closeAllOf, publish, toMine, type Row } from "./posts";
-import { adminLog, districts, groupRoutes, groups, reports, settings, stops } from "./schema";
 import { FREE, maxPct, type Usage } from "./usage";
 import { SELECT_USER, type UserRow } from "./users";
 
@@ -18,26 +15,28 @@ admin.use("*", async (c, next) => {
   await next();
 });
 
-const db = (env: Env) => drizzle(env.DB);
 const log = (env: Env, id: number, action: string, detail = "") =>
-  db(env).insert(adminLog).values({ adminId: id, action, detail: detail.slice(0, 300), createdAt: nowSec() });
+  env.DB.prepare("INSERT INTO admin_log (admin_id, action, detail, created_at) VALUES (?, ?, ?, ?)").bind(id, action, detail.slice(0, 300), nowSec()).run();
 /** Bekatlar o'zgarsa, versiya oshadi va ochiq ilovalar ro'yxatni qayta yuklaydi */
 const placesChanged = async (env: Env) => {
   await env.DB.prepare("UPDATE settings SET value = CAST(value AS INTEGER) + 1 WHERE key = 'places_v'").run();
   await hub(env).placesChanged();
 };
 const readUsage = async (env: Env) => {
-  const r = await db(env).select().from(settings).where(eq(settings.key, "usage"));
-  return r[0] ? (JSON.parse(r[0].value) as Usage) : null;
+  const v = await env.DB.prepare("SELECT value FROM settings WHERE key = 'usage'").first<string>("value");
+  return v ? (JSON.parse(v) as Usage) : null;
 };
+// Ilova maydon nomlarini camelCase kutadi
+const DISTRICT = "id, name_lat AS lat, name_cyr AS cyr, sort, enabled";
+const STOP = "id, district_id AS districtId, name_lat AS lat, name_cyr AS cyr, sort, hidden";
 const num = (v: string) => { const n = Number(v); if (!Number.isSafeInteger(n)) throw new ApiError("bad"); return n; };
 
 // ---------- Orinlar ----------
 
 admin.get("/places", async (c) => {
   const [d, s, open] = await Promise.all([
-    db(c.env).select().from(districts).orderBy(asc(districts.sort), asc(districts.id)),
-    db(c.env).select().from(stops).orderBy(asc(stops.sort), asc(stops.id)),
+    c.env.DB.prepare(`SELECT ${DISTRICT} FROM districts ORDER BY sort, id`).all().then((r) => r.results),
+    c.env.DB.prepare(`SELECT ${STOP} FROM stops ORDER BY sort, id`).all().then((r) => r.results),
     c.env.DB.prepare(`SELECT stop, count(*) AS n FROM (SELECT from_stop AS stop FROM posts WHERE status <> 'closed' AND expires_at > ?1
       UNION ALL SELECT to_stop FROM posts WHERE status <> 'closed' AND expires_at > ?1) GROUP BY stop`).bind(nowSec()).all<{ stop: number; n: number }>(),
   ]);
@@ -62,18 +61,21 @@ admin.put("/districts/order", async (c) => {
 });
 admin.patch("/districts/:id", async (c) => {
   const id = num(c.req.param("id")), b = await body(c.req);
-  const set: Partial<typeof districts.$inferInsert> = "lat" in b ? names(b) : {};
+  const set: { lat?: string; cyr?: string; enabled?: number } = "lat" in b ? names(b) : {};
   if (typeof b.enabled === "boolean") set.enabled = b.enabled ? 1 : 0;
   if (!Object.keys(set).length) throw new ApiError("bad");
-  await db(c.env).update(districts).set(set).where(eq(districts.id, id));
+  await c.env.DB.prepare("UPDATE districts SET name_lat = coalesce(?, name_lat), name_cyr = coalesce(?, name_cyr), enabled = coalesce(?, enabled) WHERE id = ?")
+    .bind(set.lat ?? null, set.cyr ?? null, set.enabled ?? null, id).run();
   await log(c.env, c.get("tg").id, "district", `${id} ${JSON.stringify(set)}`);
   await placesChanged(c.env);
   return c.json({ ok: true });
 });
 admin.post("/stops", async (c) => {
   const b = await body(c.req), n = names(b), d = int(b.district);
-  if (!d || !(await db(c.env).select({ id: districts.id }).from(districts).where(eq(districts.id, d))).length) throw new ApiError("bad");
-  const [s] = await db(c.env).insert(stops).values({ districtId: d, ...n, sort: sql`(SELECT coalesce(max(sort), 0) + 1 FROM stops WHERE district_id = ${d})` }).returning();
+  const s = d && await c.env.DB.prepare(`INSERT INTO stops (district_id, name_lat, name_cyr, sort)
+    SELECT ?1, ?2, ?3, (SELECT coalesce(max(sort), 0) + 1 FROM stops WHERE district_id = ?1) WHERE EXISTS (SELECT 1 FROM districts WHERE id = ?1)
+    RETURNING ${STOP}`).bind(d, n.lat, n.cyr).first<{ id: number }>();
+  if (!s) throw new ApiError("bad");
   await log(c.env, c.get("tg").id, "stop+", `${s.id} ${n.lat}`);
   await placesChanged(c.env);
   return c.json(s);
@@ -85,10 +87,11 @@ admin.put("/stops/order", async (c) => {
 });
 admin.patch("/stops/:id", async (c) => {
   const id = num(c.req.param("id")), b = await body(c.req);
-  const set: Partial<typeof stops.$inferInsert> = "lat" in b ? names(b) : {};
+  const set: { lat?: string; cyr?: string; hidden?: number } = "lat" in b ? names(b) : {};
   if (typeof b.hidden === "boolean") set.hidden = b.hidden ? 1 : 0;
   if (!Object.keys(set).length) throw new ApiError("bad");
-  await db(c.env).update(stops).set(set).where(eq(stops.id, id));
+  await c.env.DB.prepare("UPDATE stops SET name_lat = coalesce(?, name_lat), name_cyr = coalesce(?, name_cyr), hidden = coalesce(?, hidden) WHERE id = ?")
+    .bind(set.lat ?? null, set.cyr ?? null, set.hidden ?? null, id).run();
   await log(c.env, c.get("tg").id, "stop", `${id} ${JSON.stringify(set)}`);
   await placesChanged(c.env);
   return c.json({ ok: true });
@@ -126,7 +129,7 @@ admin.get("/reports", async (c) => {
 admin.post("/reports/done", async (c) => {
   const b = await body(c.req), post = int(b.post), reporter = int(b.reporter);
   if (!post || !reporter) throw new ApiError("bad");
-  await db(c.env).update(reports).set({ done: 1 }).where(and(eq(reports.postId, post), eq(reports.reporterId, reporter)));
+  await c.env.DB.prepare("UPDATE reports SET done = 1 WHERE post_id = ? AND reporter_id = ?").bind(post, reporter).run();
   return c.json({ ok: true });
 });
 
@@ -161,28 +164,31 @@ admin.post("/users/:id/block", async (c) => {
 // ---------- Guruhlar ----------
 
 admin.get("/groups", async (c) => {
-  const [g, r] = await Promise.all([db(c.env).select().from(groups).orderBy(desc(groups.createdAt)), db(c.env).select().from(groupRoutes)]);
+  const [g, r] = await c.env.DB.batch<{ chatId: number; fromDistrict: number; toDistrict: number }>([
+    c.env.DB.prepare("SELECT chat_id AS chatId, title, status, alphabet, created_at AS createdAt FROM groups ORDER BY created_at DESC"),
+    c.env.DB.prepare("SELECT chat_id AS chatId, from_district AS fromDistrict, to_district AS toDistrict FROM group_routes"),
+  ]).then((x) => x.map((y) => y.results));
   // Guruh ID si katta manfiy son, lekin JS butun son chegarasidan oshmaydi
   return c.json(g.map((x) => ({ ...x, routes: r.filter((y) => y.chatId === x.chatId).map((y) => ({ from: y.fromDistrict, to: y.toDistrict })) })));
 });
 admin.patch("/groups/:id", async (c) => {
   const id = num(c.req.param("id")), b = await body(c.req);
-  const set: Partial<typeof groups.$inferInsert> = {};
+  const set: { status?: string; alphabet?: string } = {};
   if (b.status === "active" || b.status === "off") set.status = b.status;
   if (b.alphabet === "lat" || b.alphabet === "cyr") set.alphabet = b.alphabet;
   if (!Object.keys(set).length) throw new ApiError("bad");
-  await db(c.env).update(groups).set(set).where(and(eq(groups.chatId, id), sql`${groups.status} <> 'removed'`));
+  await c.env.DB.prepare("UPDATE groups SET status = coalesce(?, status), alphabet = coalesce(?, alphabet) WHERE chat_id = ? AND status <> 'removed'")
+    .bind(set.status ?? null, set.alphabet ?? null, id).run();
   await log(c.env, c.get("tg").id, "group", `${id} ${JSON.stringify(set)}`);
   return c.json({ ok: true });
 });
 admin.post("/groups/:id/routes", async (c) => {
   const id = num(c.req.param("id")), b = await body(c.req), from = int(b.from), to = int(b.to);
   if (!from || !to) throw new ApiError("bad");
-  if (b.on === false) await db(c.env).delete(groupRoutes).where(and(eq(groupRoutes.chatId, id), eq(groupRoutes.fromDistrict, from), eq(groupRoutes.toDistrict, to)));
+  if (b.on === false) await c.env.DB.prepare("DELETE FROM group_routes WHERE chat_id = ? AND from_district = ? AND to_district = ?").bind(id, from, to).run();
   else {
-    const list = [{ chatId: id, fromDistrict: from, toDistrict: to }];
-    if (b.both === true && from !== to) list.push({ chatId: id, fromDistrict: to, toDistrict: from });
-    await db(c.env).insert(groupRoutes).values(list).onConflictDoNothing();
+    const add = c.env.DB.prepare("INSERT OR IGNORE INTO group_routes (chat_id, from_district, to_district) VALUES (?, ?, ?)");
+    await c.env.DB.batch([add.bind(id, from, to), ...(b.both === true && from !== to ? [add.bind(id, to, from)] : [])]);
   }
   await log(c.env, c.get("tg").id, "route", `${id} ${from}-${to} ${b.on !== false}`);
   return c.json({ ok: true });
@@ -191,8 +197,8 @@ admin.post("/groups/:id/routes", async (c) => {
 // ---------- Sozlamalar, jurnal ----------
 
 admin.get("/settings", async (c) => {
-  const r = await db(c.env).select().from(settings);
-  const v = Object.fromEntries(r.map((x) => [x.key, x.value]));
+  const r = await c.env.DB.prepare("SELECT key, value FROM settings").all<{ key: string; value: string }>();
+  const v = Object.fromEntries(r.results.map((x) => [x.key, x.value]));
   return c.json({ duration: Number(v.duration), warn: Number(v.warn) });
 });
 admin.put("/settings", async (c) => {
@@ -203,7 +209,7 @@ admin.put("/settings", async (c) => {
   await log(c.env, c.get("tg").id, "settings", `${d}/${w}`);
   return c.json({ ok: true });
 });
-admin.get("/log", async (c) => c.json(await db(c.env).select().from(adminLog).orderBy(desc(adminLog.id)).limit(100)));
+admin.get("/log", async (c) => c.json((await c.env.DB.prepare("SELECT id, admin_id AS adminId, action, detail, created_at AS createdAt FROM admin_log ORDER BY id DESC LIMIT 100").all()).results));
 
 /** Nukusdan ochib, baza va Durable Object hududini solishtirish uchun (ms) */
 admin.get("/latency", async (c) => {

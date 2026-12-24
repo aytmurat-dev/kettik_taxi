@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import WebSocket from "ws";
 import { ADMIN, initData, sleep, startStack } from "./lib.mjs";
-const N = Number(process.argv[2] ?? 200), OPS = 24;
+const N = Number(process.argv[2] ?? 200), OPS = 20; // LIMITS.opsPerMinute dan oshmasin
 const s = await startStack(8792);
 const pool = async (n, k, f) => { let i = 0; await Promise.all(Array.from({ length: k }, async () => { while (i < n) await f(i++); })); };
 const pct = (a, p) => a.sort((x, y) => x - y)[Math.min(a.length - 1, Math.floor(a.length * p))];

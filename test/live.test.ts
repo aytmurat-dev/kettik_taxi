@@ -209,6 +209,8 @@ describe("Faza 5: guruhlar va himoya", () => {
     expect((await api(ADMIN, "GET", "/admin/reports")).data).toMatchObject([{ owner: 1, reason: "fake", plate: "95A001BC" }]);
     for (const q of ["95 a 001 bc", "90 000 00 01"]) expect((await api(ADMIN, "GET", `/admin/users?q=${encodeURIComponent(q)}`)).data).toMatchObject([{ id: 1, open: 1, reports: 1 }]);
     expect((await api(ADMIN, "GET", "/admin/stats")).data).toMatchObject({ today: 1, drivers: 1, reports: 1 });
+    await api(ADMIN, "POST", "/admin/reports/done", { post: post.id, reporter: 2 });
+    expect((await api(ADMIN, "GET", "/admin/reports")).data).toEqual([]);
   });
   it("limit 70% va 90%: ogohlantirish, mos xabarlar to'xtaydi", async () => {
     let write = 72_000;

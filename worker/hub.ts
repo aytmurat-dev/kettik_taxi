@@ -65,8 +65,6 @@ export class Hub extends DurableObject<Env> {
       msg.focus = f && f.exp > now ? f : null;
     }
     this.send(ws, msg);
-    // Oxirgi yo'nalish faqat odam filtrni o'zi o'zgartirganda yoziladi
-    if (m.save) await this.env.DB.prepare("UPDATE users SET last_from = ?, last_to = ? WHERE id = ?").bind(r.fd, r.td, s.u).run().catch(() => {});
   }
   webSocketClose(ws: WebSocket, code: number) { try { ws.close(code === 1005 || code === 1006 ? 1000 : code); } catch { /* yopilgan */ } }
   webSocketError() { /* ulanish o'zi yopiladi */ }

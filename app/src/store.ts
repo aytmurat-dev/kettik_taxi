@@ -110,8 +110,8 @@ export async function boot() {
 let ws: WebSocket | null = null, wanted = false, fails = 0, retry = 0, ping = 0, pongAt = 0, hideTimer = 0;
 let focusId: number | null = null;
 const send = (m: ClientMsg) => ws?.readyState === 1 && ws.send(JSON.stringify(m));
-const subscribe = (save = false) => {
-  send({ t: "sub", r: { fd: S.filter.fd, td: S.filter.td }, ...(focusId ? { focus: focusId } : {}), ...(save ? { save } : {}) });
+const subscribe = () => {
+  send({ t: "sub", r: { fd: S.filter.fd, td: S.filter.td }, ...(focusId ? { focus: focusId } : {}) });
   focusId = null;
 };
 
@@ -175,7 +175,7 @@ export function setFilter(f: Partial<Filter>) {
   const old = S.filter, next = { ...old, ...f };
   const moved = old.fd !== next.fd || old.td !== next.td;
   set({ filter: next, ...(moved ? { fresh: false, posts: new Map() } : {}) });
-  if (moved) subscribe(true);
+  if (moved) subscribe();
 }
 
 // ---------- Mening e'lonim ----------

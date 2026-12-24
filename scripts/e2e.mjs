@@ -7,8 +7,8 @@ const require = createRequire(import.meta.url);
 const { chromium } = require("playwright");
 const shots = process.argv[2]; if (shots) mkdirSync(shots, { recursive: true });
 
+const browser = await chromium.launch(); // avval: ochilmasa server ishga tushmaydi va qolib ketmaydi
 const s = await startStack(8791);
-const browser = await chromium.launch();
 const errors = [];
 let step = "";
 const log = (m) => { step = m; console.log("•", m); };
@@ -76,6 +76,7 @@ try {
   await p.page.getByRole("button", { name: "Jabıw" }).click();
 
   log("to'ldi → ro'yxatdan tushadi, −1 → qaytadi");
+  await sleep(300); // ilova 250 ms ichidagi ikkinchi tegishni hisoblamaydi, oldingi +1 dan uzoqlashamiz
   for (let i = 0; i < 2; i++) { await d.page.getByRole("button", { name: /^\+1/ }).click(); await sleep(300); }
   await d.page.getByText("Toldı", { exact: true }).waitFor(); await d.shot("11-toldi"); await p.page.getByText("Házirshe taksi joq").waitFor({ timeout: 2000 });
   await d.page.getByRole("button", { name: /^−1/ }).click(); await p.page.getByText("1 orın bos").waitFor({ timeout: 2000 });
