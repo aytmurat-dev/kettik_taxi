@@ -1,6 +1,6 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useState } from "preact/hooks";
-import { showPhone, showPlate } from "../../shared/rules";
+import { LIMITS, showPhone, showPlate } from "../../shared/rules";
 import { ADMIN, tr, type AdminKey, type AppKey } from "../../shared/texts";
 import { dateOf, timeOf } from "../../shared/time";
 import { toCyr } from "../../shared/translit";
@@ -38,7 +38,7 @@ function StatsView() {
     <Card class="flex flex-col gap-3">
       <h2 class="font-semibold">{a("a_usage")}</h2>
       {s.usage ? <>{bar(a("a_u_req"), s.usage.req, s.free.req)}{bar(a("a_u_read"), s.usage.read, s.free.read)}{bar(a("a_u_write"), s.usage.write, s.free.write)}{bar(a("a_u_do"), s.usage.do, s.free.do)}</> : <p class="text-dim">{a("a_u_none")}</p>}
-      {bar(a("a_u_bot"), s.bot, 5000)}
+      {bar(a("a_u_bot"), s.bot, LIMITS.botPerDay)}
       {!!s.paused && <p class="font-medium text-danger">{a("a_paused")}</p>}
       {s.usage && <p class="text-sm text-dim">{a("a_at", { t: timeOf(s.usage.at) })}</p>}
     </Card>
@@ -138,21 +138,28 @@ function UsersView() {
 interface G { chatId: number; title: string; status: "pending" | "active" | "off" | "removed"; alphabet: "lat" | "cyr"; routes: { from: number; to: number }[] }
 function GroupsView() {
   const [l, load] = useLoad<G[]>("/groups"), [d] = useLoad<PlacesData>("/places");
-  const [r, setR] = useState({ from: 0, to: 0, both: true });
   const send = async (m: string, p: string, b: object) => { if (await run(() => call(m, `/admin/groups/${p}`, b))) await load(); };
   const on = d?.districts.filter((x) => x.enabled) ?? [];
-  const sel = (k: "from" | "to") => <select class="field" aria-label={t(k)} value={r[k]} onChange={(e) => setR({ ...r, [k]: Number(e.currentTarget.value) })}><option value={0} disabled>{t(k)}</option>{on.map((x) => <option value={x.id}>{dName(x.id)}</option>)}</select>;
   return <Rows list={l}>{l?.map((g) => <Card class="flex flex-col gap-3" key={g.chatId}>
     <div class="flex items-center justify-between gap-3"><div><p class="font-semibold wrap-break-word">{g.title}</p><p class={`text-sm ${g.status === "pending" ? "font-medium text-danger" : "text-dim"}`}>{a(`a_g_${g.status}`)}</p></div>
       {g.status !== "removed" && <Btn kind={g.status === "active" ? "danger" : "main"} onClick={() => send("PATCH", String(g.chatId), { status: g.status === "active" ? "off" : "active" })}>{a(g.status === "active" ? "a_off" : "a_on")}</Btn>}</div>
     {g.status !== "removed" && <>
       <Choice label={t("alphabet")} value={g.alphabet} options={[["lat", "Latınsha"], ["cyr", "Кириллше"]]} onPick={(v) => send("PATCH", String(g.chatId), { alphabet: v })} />
       {g.routes.map((x) => <div class="flex items-center justify-between border-b border-line"><span>{dName(x.from)} → {dName(x.to)}</span><button type="button" class={small} aria-label={a("a_off")} onClick={() => send("POST", `${g.chatId}/routes`, { ...x, on: false })}><Icon n="x" /></button></div>)}
-      <div class="grid grid-cols-2 gap-2">{sel("from")}{sel("to")}</div>
-      <label class="flex min-h-11 items-center gap-3"><input type="checkbox" class="size-5" checked={r.both} onChange={(e) => setR({ ...r, both: e.currentTarget.checked })} />{a("a_both")}</label>
-      <Btn kind="plain" disabled={!r.from || !r.to} onClick={() => send("POST", `${g.chatId}/routes`, r)}>{a("a_add_route")}</Btn>
+      <RouteAdd on={on} add={(r) => send("POST", `${g.chatId}/routes`, r)} />
     </>}
   </Card>)}</Rows>;
+}
+
+// Har guruh kartasining o'z tanlovi bo'ladi
+function RouteAdd({ on, add }: { on: Place[]; add: (r: { from: number; to: number; both: boolean }) => void }) {
+  const [r, setR] = useState({ from: 0, to: 0, both: true });
+  const sel = (k: "from" | "to") => <select class="field" aria-label={t(k)} value={r[k]} onChange={(e) => setR({ ...r, [k]: Number(e.currentTarget.value) })}><option value={0} disabled>{t(k)}</option>{on.map((x) => <option value={x.id}>{dName(x.id)}</option>)}</select>;
+  return <>
+    <div class="grid grid-cols-2 gap-2">{sel("from")}{sel("to")}</div>
+    <label class="flex min-h-11 items-center gap-3"><input type="checkbox" class="size-5" checked={r.both} onChange={(e) => setR({ ...r, both: e.currentTarget.checked })} />{a("a_both")}</label>
+    <Btn kind="plain" disabled={!r.from || !r.to} onClick={() => add(r)}>{a("a_add_route")}</Btn>
+  </>;
 }
 
 // ---------- Sozlamalar, jurnal ----------
