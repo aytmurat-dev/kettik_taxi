@@ -127,7 +127,6 @@ export async function createPost(env: Env, uid: number, p: NewPost & { at: numbe
     // Bot chatidagi boshqaruv xabari
     db.prepare(`INSERT OR IGNORE INTO group_messages (post_id, chat_id, is_group, want_rev) SELECT ?, id, 0, 1 FROM users WHERE id = ? AND bot_ok = 1`).bind(row.id, uid),
     db.prepare(`UPDATE users SET last_from = ?, last_to = ? WHERE id = ?`).bind(row.from_district, row.to_district, uid),
-    matchStatement(db, row, now),
   ];
   if (row.kind !== "pass") {
     after.push(db.prepare(`INSERT OR IGNORE INTO group_messages (post_id, chat_id, is_group, want_rev)
@@ -136,23 +135,6 @@ export async function createPost(env: Env, uid: number, p: NewPost & { at: numbe
   }
   await db.batch(after);
   return { row, existing: false };
-}
-
-/** Yangi e'longa mos odamlarga xabar. Kutib turgan xabar bo'lsa, unga qo'shiladi. */
-function matchStatement(db: D1Database, r: Row, now: number) {
-  const taxi = r.kind !== "pass";
-  return db.prepare(`INSERT INTO outbox (user_id, kind, prio, payload, dedupe, not_before, expires_at, created_at)
-    SELECT p.owner_id, 'match', 3, json_object('posts', json_array(?1)), 'm:' || p.owner_id || ':' || ?1,
-      max(?2, u.last_match_at + ${LIMITS.matchGap}), ?2 + 3600, ?2
-    FROM posts p JOIN users u ON u.id = p.owner_id
-    WHERE p.status = 'active' AND p.from_district = ?3 AND p.to_district = ?4 AND p.expires_at > ?2 AND p.owner_id <> ?5
-      AND ${taxi ? "p.kind = 'pass' AND p.people <= ?6" : "p.kind <> 'pass' AND p.seats_free >= ?6"}
-      AND u.notify = 1 AND u.bot_ok = 1
-      AND NOT EXISTS (SELECT 1 FROM settings WHERE key = 'match_paused' AND value = date(?2, 'unixepoch'))
-    GROUP BY p.owner_id
-    ON CONFLICT (user_id) WHERE kind = 'match' AND status = 'pending'
-      DO UPDATE SET payload = json_insert(payload, '$.posts[#]', ?1)`)
-    .bind(r.id, now, r.from_district, r.to_district, r.owner_id, taxi ? r.seats_free : r.people);
 }
 
 // ---------- E'lon ustidagi amallar ----------

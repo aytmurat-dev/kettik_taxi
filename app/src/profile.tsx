@@ -4,9 +4,9 @@ import type { AppKey } from "../../shared/texts";
 import type { Alphabet, Me, Role, Vehicle } from "../../shared/types";
 import { S, call, err, forget, go, restartLive, run, set, stopLive, t, toast, useStore } from "./store";
 import { allowWrite, ask, haptic, shareContact } from "./tg";
-import { Btn, Card, Choice, ColorDot, Field, Plate, Sheet, Stepper, Toggle } from "./ui";
+import { Btn, Card, Choice, ColorDot, Field, Plate, Sheet, Stepper } from "./ui";
 
-export const patchMe = async (b: Partial<Record<"name" | "role" | "alphabet" | "notify" | "botOk", unknown>>) => {
+export const patchMe = async (b: Partial<Record<"name" | "role" | "alphabet" | "botOk", unknown>>) => {
   const me = await run(() => call<Me>("PATCH", "/me", b, 2));
   if (me) set({ me });
   return !!me;
@@ -123,7 +123,6 @@ export function Profile() {
       </Card>
       <Card class="flex flex-col gap-3">
         <Choice label={t("alphabet")} value={me!.alphabet} options={ALPHA} onPick={(a) => patchMe({ alphabet: a })} />
-        <Toggle label={t("notify")} on={me!.notify && me!.botOk} onSet={async (on) => { if (on && !me!.botOk && !(await allowWrite())) return; await patchMe({ notify: on, ...(on ? { botOk: true } : {}) }); }} />
       </Card>
       {admin && <Btn kind="plain" onClick={() => go({ name: "admin" })}>{t("admin")}</Btn>}
       <Btn kind="danger" onClick={async () => {

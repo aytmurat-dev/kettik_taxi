@@ -3,9 +3,7 @@ export const LIMITS = {
   postsPerHour: 5,
   phonesPerHour: 30,
   opsPerMinute: 20, // bitta e'longa: yozish limitini tugatib bo'lmasin
-  matchGap: 600, // bir odamga mos e'lon xabari orasidagi eng kam vaqt, soniya
   botPerDay: 5000,
-  matchPerDay: 4000, // qolgan 1000 tasi muhimroq xabarlar uchun
   noteLen: 140,
   nameLen: 40,
   maxSeats: 20,

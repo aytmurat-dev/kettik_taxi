@@ -109,27 +109,11 @@ describe("Faza 4: muddat va xabarlar", () => {
     expect((await boot(1)).mine).toHaveLength(0);
     expect((await taxi(1)).data.existing).toBe(false); // yangisiga to'sqinlik qilmaydi
   });
-  it("mos taksilar bitta xabarga jamlanadi, 10 daqiqada bitta", async () => {
-    await passenger(5); await need(5, { people: 2 }); await drain();
-    for (const id of [1, 2, 3]) await driver(id);
-    telegram.calls = [];
-    await taxi(1); await taxi(2); await taxi(3, { seats: 1 }); // 3-taksiga ikki kishi sig'maydi
-    await drain();
-    const m = telegram.of("sendMessage", 5);
-    expect(m).toHaveLength(1);
-    expect(m[0].body.text).toContain("Jolıńızda taksi bar");
-    expect(m[0].body.reply_markup.inline_keyboard).toHaveLength(2);
-    await driver(4); await taxi(4); await drain();
-    expect(telegram.of("sendMessage", 5)).toHaveLength(1);
-    expect(await env.DB.prepare("SELECT not_before - created_at AS d FROM outbox WHERE kind = 'match' AND user_id = 5 AND status = 'pending'").first("d")).toBeGreaterThan(590);
-  });
-  it("haydovchiga yo'lovchi xabari talab soni bilan; o'chirgan va ilovasi ochiq odamga bormaydi", async () => {
-    await driver(1); await driver(2); await driver(3); await passenger(5);
-    await taxi(1); await taxi(2); await taxi(3); await drain();
-    await api(2, "PATCH", "/me", { notify: false }); await live(3); telegram.calls = [];
-    await need(5, { people: 3 }); await drain();
-    expect(telegram.of("sendMessage", 1)[0].body.text).toContain("Kegeyli: házir 3 adam kútip tur");
-    expect([...telegram.of("sendMessage", 2), ...telegram.of("sendMessage", 3)]).toHaveLength(0);
+  it("mos e'lon chiqsa bot yozmaydi: u ilovada jonli ko'rinadi", async () => {
+    await driver(1); await passenger(5); await need(5); await drain(); telegram.calls = [];
+    const p = await live(5), { post } = (await taxi(1)).data; await drain();
+    expect((await p.wait("up", (m) => m.p.id === post.id)).p.id).toBe(post.id);
+    expect(telegram.of("sendMessage", 5)).toHaveLength(0);
   });
   it("429 da kutib qayta uriniladi, bloklagan odamga to'xtaydi", async () => {
     await driver(1); const { post } = (await taxi(1)).data; await drain(); telegram.calls = [];
@@ -212,15 +196,14 @@ describe("Faza 5: guruhlar va himoya", () => {
     await api(ADMIN, "POST", "/admin/reports/done", { post: post.id, reporter: 2 });
     expect((await api(ADMIN, "GET", "/admin/reports")).data).toEqual([]);
   });
-  it("limit 70% va 90%: ogohlantirish, mos xabarlar to'xtaydi", async () => {
+  it("limit 70% va 90%: adminga ogohlantirish, e'lonlar ishlayveradi", async () => {
     let write = 72_000;
     telegram.other = (_, i) => ({ data: { viewer: { accounts: [{ rows: [{ sum: String(i.body).includes("d1Analytics") ? { rowsRead: 10, rowsWritten: write } : { requests: 5 } }] }] } } });
     await checkUsage(env); await checkUsage(env); await drain();
     expect(telegram.of("sendMessage", ADMIN).filter((c) => c.body.text.includes("72%"))).toHaveLength(1);
     write = 91_000; await checkUsage(env); await drain();
     expect(telegram.of("sendMessage", ADMIN).at(-1)!.body.text).toContain("91%");
-    await driver(1); await passenger(2); await need(2); await taxi(1);
-    expect(await env.DB.prepare("SELECT count(*) AS n FROM outbox WHERE kind = 'match'").first("n")).toBe(0);
+    await driver(1); await taxi(1);
     expect((await op(1, (await boot(1)).mine[0].id, "take")).data.result).toBe("ok");
   });
   it("tozalash 90 kundan eski e'lonlarni o'chiradi", async () => {

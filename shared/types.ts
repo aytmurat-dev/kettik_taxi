@@ -27,7 +27,7 @@ export interface Places { v: number; districts: District[]; stops: Stop[] }
 
 export interface Me {
   name: string; phone: string | null; role: Role | null; alphabet: Alphabet | null;
-  notify: boolean; botOk: boolean; lastFrom: number | null; lastTo: number | null;
+  botOk: boolean; lastFrom: number | null; lastTo: number | null;
   vehicle: Vehicle | null;
 }
 export interface Boot {

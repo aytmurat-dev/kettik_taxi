@@ -294,6 +294,8 @@ D1 bepul tarifda [kuniga 5 million qator o’qish va 100 000 qator yozish](https
 
 ### Stage 4.3. Mos e’lonlar
 
+**2026-12-25: olib tashlandi.** Bot mos e’lon haqida yozmaydi, e’lonlar ilovada jonli ko’rinadi. Quyidagi bandlar va 4.5 dagi mos e’lon qoidalari endi amal qilmaydi.
+
 - [x] Yangi taksi chiqsa, shu yo’nalishda ochiq e’loni bor va joyi yetadigan yo’lovchilarga xabar
 - [x] Yangi yo’lovchi chiqsa, shu yo’nalishdagi faol haydovchilarga xabar
 - [x] Moslik tuman bo’yicha, aniq bekat xabarda ko’rsatiladi
@@ -344,7 +346,7 @@ D1 bepul tarifda [kuniga 5 million qator o’qish va 100 000 qator yozish](https
 - [x] Admin panelida kunlik sarf foizi: server so’rovlari, bazadan o’qish, bazaga yozish
 - [ ] Sarf Cloudflare statistikasidan soatiga bir marta olinadi, uning o’zi limitni yemaydi
 - [ ] 70%: adminga ogohlantirish
-- [x] 90%: mos e’lon xabarlari to’xtaydi, e’lon berish, +1/−1 va muddat ishlayveradi
+- [x] 90%: adminga qizil ogohlantirish, e’lon berish, +1/−1 va muddat ishlayveradi
 - [x] Limit tugasa: “Xizmat 05:00 da tiklanadi” sahifasi va oxirgi saqlangan ro’yxat
 - [x] Yangi tuman yoqilayotganda sarf 50% dan yuqori bo’lsa, ogohlantirish chiqadi
 

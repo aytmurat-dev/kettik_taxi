@@ -1,9 +1,9 @@
 import { DurableObject } from "cloudflare:workers";
 import { LIMITS } from "../shared/rules";
 import { utcDay } from "../shared/time";
-import { hub, nowSec, type Env } from "./env";
-import { loadRows, type Row } from "./posts";
-import { askMessage, controlPost, expiredMessage, groupPost, loadPlaces, matchMessage, type PlaceMap } from "./render";
+import { nowSec, type Env } from "./env";
+import { loadRows } from "./posts";
+import { askMessage, controlPost, expiredMessage, groupPost, loadPlaces, type PlaceMap } from "./render";
 import { message, tg, type TgResult } from "./telegram";
 
 const BATCH = 20; // bir ishga 50 ta tashqi so'rov chegarasidan ancha past
@@ -11,7 +11,7 @@ const GROUP_PER_MIN = 18; // Telegram chegarasi 20
 const GROUP_GAP = 5; // tez o'zgarishlar birlashadi, soniya
 const OPEN_JOB = "status = 'pending' AND not_before <= ?1 AND expires_at > ?1";
 
-interface Job { id: number; user_id: number; kind: "ask" | "expired" | "match" | "text"; payload: string; attempts: number }
+interface Job { id: number; user_id: number; kind: "ask" | "expired" | "text"; payload: string; attempts: number }
 interface Mirror { post_id: number; chat_id: number; is_group: number; message_id: number | null; want_rev: number; alphabet: "lat" | "cyr" | null; gstatus: string | null }
 
 const gone = (r: TgResult) => !r.ok && (r.code === 403 || /chat not found|user is deactivated|bot was kicked|PEER_ID_INVALID/i.test(r.description));
@@ -57,11 +57,9 @@ export class Sender extends DurableObject<Env> {
 
   /** Kunlik xabar byudjeti: qaysi muhimlikdagi xabarlar hali yuborilishi mumkin */
   private async budget(now: number): Promise<{ maxPrio: number; left: number }> {
-    const r = await this.env.DB.prepare(`SELECT coalesce((SELECT value FROM counters WHERE day = ?1 AND name = 'bot'), 0) AS n,
-      EXISTS (SELECT 1 FROM settings WHERE key = 'match_paused' AND value = ?1) AS paused`).bind(utcDay(now)).first<{ n: number; paused: number }>();
+    const r = await this.env.DB.prepare(`SELECT coalesce((SELECT value FROM counters WHERE day = ?1 AND name = 'bot'), 0) AS n`).bind(utcDay(now)).first<{ n: number }>();
     const left = LIMITS.botPerDay - r!.n;
-    if (left <= 0) return { maxPrio: 0, left: BATCH }; // faqat admin ogohlantirishlari
-    return { maxPrio: r!.n >= LIMITS.matchPerDay || r!.paused ? 2 : 3, left };
+    return left <= 0 ? { maxPrio: 0, left: BATCH } : { maxPrio: 2, left }; // byudjet tugasa faqat admin ogohlantirishlari
   }
 
   private async nextDue(now: number, maxPrio: number): Promise<number | null> {
@@ -144,28 +142,14 @@ export class Sender extends DurableObject<Env> {
     const db = this.env.DB;
     // Yuborishdan OLDIN "sent" qilinadi: hech kimga bir xil xabar ikki marta bormaydi.
     const pick = `SELECT id FROM outbox WHERE ${OPEN_JOB} AND prio <= ?2 ORDER BY prio, id LIMIT ?3`;
-    const [, claimed] = await db.batch([
-      db.prepare(`UPDATE users SET last_match_at = ?1 WHERE id IN (SELECT user_id FROM outbox WHERE kind = 'match' AND id IN (${pick}))`).bind(now, maxPrio, limit),
-      db.prepare(`UPDATE outbox SET status = 'sent', attempts = attempts + 1 WHERE id IN (${pick}) RETURNING id, user_id, kind, payload, attempts`).bind(now, maxPrio, limit),
-    ]);
-    const jobs = claimed.results as unknown as Job[];
+    const jobs = (await db.prepare(`UPDATE outbox SET status = 'sent', attempts = attempts + 1 WHERE id IN (${pick}) RETURNING id, user_id, kind, payload, attempts`)
+      .bind(now, maxPrio, limit).all<Job>()).results;
     if (!jobs.length) return 0;
 
-    const data = jobs.map((j) => ({ j, p: JSON.parse(j.payload) as { post?: number; exp?: number; posts?: number[]; text?: string } }));
-    const rows = await this.rows([...new Set(data.flatMap(({ p }) => [...(p.posts ?? []), ...(p.post ? [p.post] : [])]))]);
+    const data = jobs.map((j) => ({ j, p: JSON.parse(j.payload) as { post?: number; exp?: number; text?: string } }));
+    const rows = await this.rows([...new Set(data.flatMap(({ p }) => p.post ?? []))]);
     const places = await this.placeMap(now);
-    const matchUsers = jobs.filter((j) => j.kind === "match").map((j) => j.user_id);
-    const [online, users, demand]: [number[], Map<number, { id: number; alphabet: "lat" | "cyr" | null; free: number; people: number }>, Map<string, number>] = matchUsers.length ? await Promise.all([
-      hub(this.env).online(matchUsers).catch(() => [] as number[]),
-      db.prepare(`SELECT u.id, u.alphabet, u.role, coalesce(max(CASE WHEN p.kind <> 'pass' THEN p.seats_free END), 0) AS free, coalesce(max(CASE WHEN p.kind = 'pass' THEN p.people END), 0) AS people
-        FROM users u JOIN posts p ON p.owner_id = u.id AND p.status = 'active' AND p.expires_at > ?2
-        WHERE u.id IN (SELECT value FROM json_each(?1)) AND u.notify = 1 AND u.bot_ok = 1 GROUP BY u.id`)
-        .bind(JSON.stringify(matchUsers), now).all<{ id: number; alphabet: "lat" | "cyr" | null; free: number; people: number }>().then((r) => new Map(r.results.map((u) => [u.id, u]))),
-      db.prepare(`SELECT from_district || '-' || to_district AS k, sum(people) AS n FROM posts WHERE status = 'active' AND kind = 'pass' AND expires_at > ? GROUP BY 1`)
-        .bind(now).all<{ k: string; n: number }>().then((r) => new Map(r.results.map((x) => [x.k, x.n]))),
-    ]) : [[], new Map(), new Map()];
-
-    const dropped: number[] = [], failed: number[] = [], resetMatch: number[] = [], blocked: number[] = [];
+    const dropped: number[] = [], failed: number[] = [], blocked: number[] = [];
     const retry: { id: number; at: number }[] = [];
     let sent = 0;
     await Promise.all(data.map(async ({ j, p }) => {
@@ -175,14 +159,6 @@ export class Sender extends DurableObject<Env> {
       // Shu orada uzaytirilgan yoki yopilgan bo'lsa, so'rov kerak emas
       else if (j.kind === "ask") m = r?.bot_ok && r.status === "active" && r.expires_at === p.exp && r.expires_at > now ? askMessage(r) : null;
       else if (j.kind === "expired") m = r?.bot_ok ? expiredMessage(this.env, r, places) : null;
-      else {
-        const u = users.get(j.user_id);
-        // Ilovasi ochiq odam o'zgarishni ekranda ko'rib turibdi
-        const list = u && !online.includes(j.user_id) ? [...new Set(p.posts)].map((id) => rows.get(id!)).filter((x): x is Row =>
-          !!x && x.status === "active" && x.expires_at > now && (x.kind === "pass" ? x.people <= u.free : x.seats_free >= u.people)) : [];
-        if (list.length) m = matchMessage(this.env, u!.alphabet, list, places, now, demand.get(`${list[0].from_district}-${list[0].to_district}`) ?? 0);
-        else resetMatch.push(j.user_id);
-      }
       if (!m) { dropped.push(j.id); return; }
       const res = await tg(this.env, "sendMessage", message(j.user_id, m));
       sent++;
@@ -197,7 +173,6 @@ export class Sender extends DurableObject<Env> {
     if (sent) w.push(this.count(sent, now));
     if (dropped.length) w.push(db.prepare("UPDATE outbox SET status = 'dropped' WHERE id IN (SELECT value FROM json_each(?))").bind(inList(dropped)));
     if (failed.length) w.push(db.prepare("UPDATE outbox SET status = 'failed' WHERE id IN (SELECT value FROM json_each(?))").bind(inList(failed)));
-    if (resetMatch.length) w.push(db.prepare("UPDATE users SET last_match_at = 0 WHERE id IN (SELECT value FROM json_each(?))").bind(inList(resetMatch)));
     if (blocked.length) w.push(db.prepare("UPDATE users SET bot_ok = 0 WHERE id IN (SELECT value FROM json_each(?))").bind(inList(blocked)));
     for (const x of retry) w.push(db.prepare("UPDATE OR IGNORE outbox SET status = 'pending', not_before = ? WHERE id = ?").bind(x.at, x.id));
     if (w.length) await db.batch(w);

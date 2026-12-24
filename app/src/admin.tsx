@@ -25,7 +25,7 @@ const Rows = ({ list, children }: { list: unknown[] | null; children: ComponentC
 const small = "grid size-11 shrink-0 place-items-center rounded-lg text-dim active:bg-line disabled:opacity-30";
 
 // ---------- Ko'rsatkichlar ----------
-interface Stats { today: number; filled: number; drivers: number; users: number; reports: number; pending: number; bot: number; paused: number; pct: number; usage: ({ at: number } & Record<string, number>) | null; free: Record<string, number> }
+interface Stats { today: number; filled: number; drivers: number; users: number; reports: number; pending: number; bot: number; pct: number; usage: ({ at: number } & Record<string, number>) | null; free: Record<string, number> }
 function StatsView() {
   const [s] = useLoad<Stats>("/stats");
   if (!s) return <Rows list={null}>{null}</Rows>;
@@ -39,7 +39,6 @@ function StatsView() {
       <h2 class="font-semibold">{a("a_usage")}</h2>
       {s.usage ? <>{bar(a("a_u_req"), s.usage.req, s.free.req)}{bar(a("a_u_read"), s.usage.read, s.free.read)}{bar(a("a_u_write"), s.usage.write, s.free.write)}{bar(a("a_u_do"), s.usage.do, s.free.do)}</> : <p class="text-dim">{a("a_u_none")}</p>}
       {bar(a("a_u_bot"), s.bot, LIMITS.botPerDay)}
-      {!!s.paused && <p class="font-medium text-danger">{a("a_paused")}</p>}
       {s.usage && <p class="text-sm text-dim">{a("a_at", { t: timeOf(s.usage.at) })}</p>}
     </Card>
   </>;

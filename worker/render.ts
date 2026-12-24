@@ -76,18 +76,3 @@ export function expiredMessage(env: Env, r: Row, m: PlaceMap) {
     kb: new InlineKeyboard().webApp(bt(r.alphabet, "b_repeat"), formUrl(env, "repeat", r.id)),
   };
 }
-
-/** Bir nechta mos e'lon bitta xabarda */
-export function matchMessage(env: Env, a: Alphabet | null, rows: Row[], m: PlaceMap, now: number, demand: number) {
-  const pass = rows[0].kind === "pass";
-  const head = bt(a, pass ? "match_d" : "match_p");
-  const kb = new InlineKeyboard();
-  const list = rows.slice(0, 5).map((r) => {
-    const bits = [when(r, a, now), pass ? bt(a, "people", { n: r.people }) : bt(a, "left_n", { n: r.seats_free })];
-    if (!pass) bits.push(priceText(r.price, a), esc(r.brand));
-    kb.webApp(`${bt(a, "b_call")}${rows.length > 1 ? `: ${r.name}` : ""}`, `${env.APP_URL}/?go=p-${r.id}`).row();
-    return `${route(r, a, m)}\n${bits.join(" · ")}`;
-  });
-  const tail = pass && demand ? `\n\n👥 ${bt(a, "demand", { to: esc(placeName(m.d.get(rows[0].to_district), a)), n: demand })}` : "";
-  return { text: `${head}\n\n${list.join("\n\n")}${tail}`, kb };
-}

@@ -108,8 +108,7 @@ admin.get("/stats", async (c) => {
     (SELECT count(*) FROM users WHERE phone IS NOT NULL) AS users,
     (SELECT count(*) FROM reports WHERE done = 0) AS reports,
     (SELECT count(*) FROM groups WHERE status = 'pending') AS pending,
-    coalesce((SELECT value FROM counters WHERE day = ?3 AND name = 'bot'), 0) AS bot,
-    EXISTS (SELECT 1 FROM settings WHERE key = 'match_paused' AND value = ?3) AS paused`).bind(start, now, utcDay(now)).first();
+    coalesce((SELECT value FROM counters WHERE day = ?3 AND name = 'bot'), 0) AS bot`).bind(start, now, utcDay(now)).first();
   const usage = await readUsage(c.env);
   return c.json({ ...r, usage: usage?.day === utcDay(now) ? usage : null, free: FREE, pct: maxPct(usage, now) });
 });

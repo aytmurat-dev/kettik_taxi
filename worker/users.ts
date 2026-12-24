@@ -4,15 +4,15 @@ import { closeAllOf, publish } from "./posts";
 
 export interface UserRow {
   id: number; name: string; phone: string | null; role: "passenger" | "driver" | null; alphabet: "lat" | "cyr" | null;
-  notify: number; bot_ok: number; last_from: number | null; last_to: number | null; deleted_at: number | null;
+  bot_ok: number; last_from: number | null; last_to: number | null; deleted_at: number | null;
   type: string | null; brand: string; color: string; plate: string; seats: number; blocked: number;
 }
-export const SELECT_USER = `SELECT u.id, u.name, u.phone, u.role, u.alphabet, u.notify, u.bot_ok, u.last_from, u.last_to, u.deleted_at,
+export const SELECT_USER = `SELECT u.id, u.name, u.phone, u.role, u.alphabet, u.bot_ok, u.last_from, u.last_to, u.deleted_at,
   v.type, v.brand, v.color, v.plate, v.seats, EXISTS (SELECT 1 FROM blocks WHERE value = 'tg:' || u.id OR value = 'ph:' || u.phone) AS blocked
   FROM users u LEFT JOIN vehicles v ON v.user_id = u.id`;
 export const getUser = (env: Env, id: number) => env.DB.prepare(`${SELECT_USER} WHERE u.id = ?`).bind(id).first<UserRow>();
 export const toMe = (u: UserRow): Me => ({
-  name: u.name, phone: u.phone, role: u.role, alphabet: u.alphabet, notify: u.notify === 1, botOk: u.bot_ok === 1,
+  name: u.name, phone: u.phone, role: u.role, alphabet: u.alphabet, botOk: u.bot_ok === 1,
   lastFrom: u.last_from, lastTo: u.last_to,
   vehicle: u.type ? { type: u.type, brand: u.brand, color: u.color, plate: u.plate, seats: u.seats } : null,
 });

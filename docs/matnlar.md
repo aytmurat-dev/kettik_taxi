@@ -37,7 +37,7 @@ Bu fayl avtomatik yaratiladi (`npm run texts`). Matnni o'zgartirish uchun `share
 | phone_late | Nomer ele kelmedi. | Номер еле келмеди. |
 | phone_denied | Nomer jiberilmedi. Dawam etiw ushın nomer kerek. | Номер жиберилмеди. Даўам етиў ушын номер керек. |
 | write_t | Xabarlarǵa ruqsat | Хабарларға руқсат |
-| write_d | Mos taksi shıqqanda yamasa daǵaza waqtı tawsılıp atırǵanda bot sizge jazadı. | Мос такси шыққанда ямаса дағаза ўақты таўсылып атырғанда бот сизге жазады. |
+| write_d | Daǵaza waqtı tawsılıp atırǵanda bot sizge jazadı. | Дағаза ўақты таўсылып атырғанда бот сизге жазады. |
 | write_b | Ruqsat beriw | Руқсат бериў |
 | write_skip | Házir emes | Ҳәзир емес |
 | reg_car | Mashinańız | Машинаңыз |
@@ -85,7 +85,7 @@ Bu fayl avtomatik yaratiladi (`npm run texts`). Matnni o'zgartirish uchun `share
 | stale | Jańalanbay atır | Жаңаланбай атыр |
 | updating | Jańalanbaqta | Жаңаланбақта |
 | empty_taxi | Házirshe taksi joq | Ҳәзирше такси жоқ |
-| empty_taxi_d | Daǵaza beriń: taksi shıqsa, bot sizge xabar beredi. | Дағаза бериң: такси шықса, бот сизге хабар береди. |
+| empty_taxi_d | Daǵaza beriń: aydawshılar sizdi dizimde kóredi. | Дағаза бериң: айдаўшылар сизди дизимде көреди. |
 | empty_pass | Házirshe jolawshı joq | Ҳәзирше жолаўшы жоқ |
 | empty_pass_d | Daǵaza beriń: jolawshılar sizdi dizimde kóredi. | Дағаза бериң: жолаўшылар сизди дизимде көреди. |
 | need_taxi | Maǵan taksi kerek | Маған такси керек |
@@ -153,7 +153,6 @@ Bu fayl avtomatik yaratiladi (`npm run texts`). Matnni o'zgartirish uchun `share
 | alphabet | Álipbe | Әлипбе |
 | role | Rol | Рол |
 | phone | Telefon | Телефон |
-| notify | Mos daǵazalar haqqında xabar | Мос дағазалар ҳаққында хабар |
 | car | Mashina | Машина |
 | phone_new | Nomerdi jańalaw | Номерди жаңалаў |
 | delete_me | Akkauntti óshiriw | Аккаунтти өшириў |
@@ -217,14 +216,10 @@ Bu fayl avtomatik yaratiladi (`npm run texts`). Matnni o'zgartirish uchun `share
 | b_return | Qaytaman | Қайтаман |
 | b_repeat | Qayta daǵaza beriw | Қайта дағаза бериў |
 | b_open | Ashıw | Ашыў |
-| b_call | Kóriw hám qońıraw etiw | Көриў ҳәм қоңыраў етиў |
 | until | {t} da jabıladı | {t} да жабылады |
 | ask_d | ⏳ Ele orın bar ma? ⏎ Daǵazańız {t} da jabıladı. | ⏳ Еле орын бар ма? ⏎ Дағазаңыз {t} да жабылады. |
 | ask_p | ⏳ Taksi ele kerek pe? ⏎ Daǵazańız {t} da jabıladı. | ⏳ Такси еле керек пе? ⏎ Дағазаңыз {t} да жабылады. |
 | expired | Daǵaza waqtı tawsıldı hám jabıldı. | Дағаза ўақты таўсылды ҳәм жабылды. |
-| match_d | 🙋 Jolıńızda jolawshı bar | 🙋 Жолыңызда жолаўшы бар |
-| match_p | 🚕 Jolıńızda taksi bar | 🚕 Жолыңызда такси бар |
-| demand | {to}: házir {n} adam kútip tur | {to}: ҳәзир {n} адам күтип тур |
 | a_free | Bos orın: {n} | Бос орын: {n} |
 | a_full | Toldı | Толды |
 | a_dup | Qabıl etilgen | Қабыл етилген |
@@ -269,7 +264,6 @@ Bu fayl avtomatik yaratiladi (`npm run texts`). Matnni o'zgartirish uchun `share
 | a_u_do | Janlı baylanıs | Жанлы байланыс |
 | a_u_bot | Bot xabarları | Бот хабарлары |
 | a_u_none | Cloudflare statistikası ele jalǵanbaǵan | Цлоудфларе статистикасы еле жалғанбаған |
-| a_paused | Mos daǵaza xabarları toqtatılǵan | Мос дағаза хабарлары тоқтатылған |
 | a_at | {t} da jańalanǵan | {t} да жаңаланған |
 | a_find | Telefon yamasa mashina nomeri | Телефон ямаса машина номери |
 | a_search | Izlew | Ызлеў |

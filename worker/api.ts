@@ -70,12 +70,11 @@ api.patch("/me", async (c) => {
   const name = "name" in b ? clean(b.name, LIMITS.nameLen) : u.name || clean(c.get("tg").first_name, LIMITS.nameLen);
   const role = "role" in b ? b.role : u.role, alphabet = "alphabet" in b ? b.alphabet : u.alphabet;
   if (!name || !["passenger", "driver", null].includes(role as string | null) || !["lat", "cyr", null].includes(alphabet as string | null)) throw new ApiError("bad");
-  const notify = typeof b.notify === "boolean" ? Number(b.notify) : u.notify;
   const botOk = b.botOk === true ? 1 : u.bot_ok;
   // Rol almashsa, eski roldagi ochiq e'lonlar yopiladi
   if (u.role && role !== u.role) await publish(c.env, await closeAllOf(c.env, u.id, "role"));
-  await c.env.DB.prepare("UPDATE users SET name = ?, role = ?, alphabet = ?, notify = ?, bot_ok = ?, deleted_at = NULL WHERE id = ?")
-    .bind(name, role, alphabet, notify, botOk, u.id).run();
+  await c.env.DB.prepare("UPDATE users SET name = ?, role = ?, alphabet = ?, bot_ok = ?, deleted_at = NULL WHERE id = ?")
+    .bind(name, role, alphabet, botOk, u.id).run();
   if (name !== u.name || alphabet !== u.alphabet) c.executionCtx.waitUntil(touchPosts(c.env, u.id));
   return c.json(toMe((await getUser(c.env, u.id))!));
 });
@@ -110,7 +109,7 @@ api.delete("/me", async (c) => {
     c.env.DB.prepare("DELETE FROM vehicles WHERE user_id = ?").bind(u.id),
     c.env.DB.prepare("DELETE FROM phone_views WHERE user_id = ?").bind(u.id),
     c.env.DB.prepare("UPDATE posts SET note = '' WHERE owner_id = ? AND note <> ''").bind(u.id),
-    c.env.DB.prepare("UPDATE users SET name = '', phone = NULL, role = NULL, alphabet = NULL, notify = 1, last_from = NULL, last_to = NULL, deleted_at = ? WHERE id = ?").bind(now, u.id),
+    c.env.DB.prepare("UPDATE users SET name = '', phone = NULL, role = NULL, alphabet = NULL, last_from = NULL, last_to = NULL, deleted_at = ? WHERE id = ?").bind(now, u.id),
   ]);
   await publish(c.env, rows);
   return c.json({ ok: true });

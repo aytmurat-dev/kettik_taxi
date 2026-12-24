@@ -24,7 +24,7 @@ async function gql(env: Env, dataset: string, fields: string, day: string): Prom
   return out;
 }
 
-/** Soatiga bir marta: kunlik sarfni oladi, 70% va 90% da chora ko'radi */
+/** Soatiga bir marta: kunlik sarfni oladi, 70% va 90% da adminni ogohlantiradi */
 export async function checkUsage(env: Env, now = nowSec()) {
   if (!env.CF_API_TOKEN || !env.CF_ACCOUNT_ID) return;
   const day = utcDay(now);
@@ -45,10 +45,7 @@ export async function checkUsage(env: Env, now = nowSec()) {
 
 export async function saveUsage(env: Env, u: Usage, now: number) {
   const pct = maxPct(u, now), up = "INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value";
-  const w = [env.DB.prepare(up).bind("usage", JSON.stringify(u))];
-  // Kun almashsa pauza o'zi tugaydi: qiymat bugungi sana bilan solishtiriladi
-  if (pct >= 90) w.push(env.DB.prepare(up).bind("match_paused", u.day));
-  await env.DB.batch(w);
-  if (pct >= 90) await alertAdmins(env, `🔴 Kettik: kúnlik limittiń ${pct}% jumsaldı. Mos daǵaza xabarları 05:00 ge shekem toqtatıldı.`, `usage90:${u.day}`);
+  await env.DB.prepare(up).bind("usage", JSON.stringify(u)).run();
+  if (pct >= 90) await alertAdmins(env, `🔴 Kettik: kúnlik limittiń ${pct}% jumsaldı. Tawsılsa, xızmet 05:00 ge shekem toqtaydı.`, `usage90:${u.day}`);
   else if (pct >= 70) await alertAdmins(env, `🟡 Kettik: kúnlik limittiń ${pct}% jumsaldı.`, `usage70:${u.day}`);
 }

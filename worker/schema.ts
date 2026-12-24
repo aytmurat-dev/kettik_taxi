@@ -11,11 +11,9 @@ export const users = sqliteTable("users", {
   phone: text("phone").unique(),
   role: text("role", { enum: ["passenger", "driver"] }),
   alphabet: text("alphabet", { enum: ["lat", "cyr"] }),
-  notify: integer("notify").notNull().default(1),
   botOk: integer("bot_ok").notNull().default(0),
   lastFrom: integer("last_from"),
   lastTo: integer("last_to"),
-  lastMatchAt: integer("last_match_at").notNull().default(0),
   createdAt: integer("created_at").notNull(),
   deletedAt: integer("deleted_at"),
 });
@@ -127,8 +125,8 @@ export const reports = sqliteTable("reports", {
 export const outbox = sqliteTable("outbox", {
   id: id(),
   userId: integer("user_id").notNull(),
-  kind: text("kind", { enum: ["ask", "expired", "match", "text"] }).notNull(),
-  prio: integer("prio").notNull(), // 0 admin, 1 "Hali joy bormi?", 2 yopildi, 3 mos e'lon
+  kind: text("kind", { enum: ["ask", "expired", "text"] }).notNull(),
+  prio: integer("prio").notNull(), // 0 admin, 1 "Hali joy bormi?", 2 yopildi
   payload: text("payload").notNull(),
   dedupe: text("dedupe").notNull().unique(),
   status: text("status", { enum: ["pending", "sent", "failed", "dropped"] }).notNull().default("pending"),
@@ -136,11 +134,7 @@ export const outbox = sqliteTable("outbox", {
   notBefore: integer("not_before").notNull(),
   expiresAt: integer("expires_at").notNull(),
   createdAt: integer("created_at").notNull(),
-}, (t) => [
-  index("outbox_due").on(t.prio).where(sql`status = 'pending'`),
-  // Kutib turgan mos e'lonlar bitta xabarga jamlanadi
-  uniqueIndex("outbox_match").on(t.userId).where(sql`kind = 'match' AND status = 'pending'`),
-]);
+}, (t) => [index("outbox_due").on(t.prio).where(sql`status = 'pending'`)]);
 
 export const settings = sqliteTable("settings", { key: text("key").primaryKey(), value: text("value").notNull() });
 /** 'tg:123' va 'ph:+998...' alohida qator: hisob o'chirilsa ham blok qoladi */
