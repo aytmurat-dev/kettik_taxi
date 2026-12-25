@@ -187,8 +187,12 @@ describe("Faza 5: himoya", () => {
   });
   it("cron to'liq ishlaydi", async () => {
     await driver(1); await taxi(1);
+    await env.DB.prepare("INSERT INTO counters (day, name, value) VALUES ('2020-01-01', 'bot', 1)").run();
     for (const m of [0, 5, 35]) await scheduled(env, Math.floor(nowSec() / 3600) * 3600 + m * 60);
-    expect((await boot(1)).mine).toHaveLength(1);
+    // Ochiq e'longa tegilmaydi, soatlik bot tekshiruvi va tozalash esa bajarilgan
+    expect((await env.DB.prepare("SELECT status FROM posts").all()).results).toEqual([{ status: "active" }]);
+    expect(await env.DB.prepare("SELECT count(*) AS n FROM settings WHERE key = 'bot'").first("n")).toBe(1);
+    expect(await env.DB.prepare("SELECT count(*) AS n FROM counters WHERE day < '2021'").first("n")).toBe(0);
   });
   it("bot sozlash: kalit va bot nomi tekshiriladi", async () => {
     const setup = (k: string) => request(new Request("https://x/bot/setup", { method: "POST", headers: { "x-setup-key": k } }));
