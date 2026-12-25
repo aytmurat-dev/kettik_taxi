@@ -4,74 +4,92 @@
 import { toCyr } from "./translit";
 import type { Alphabet } from "./types";
 import { dayRef, dateOf, timeOf } from "./time";
-import { showSum } from "./rules";
+import { COLORS, PAINT, showSum } from "./rules";
 
 export const APP = {
   // Umumiy
-  next: "Dawam etiw", back: "Artqa", save: "Saqlaw", cancel: "Biykar etiw", close: "Jabıw",
-  retry: "Qayta urınıw", saved: "Saqlandı", yes: "Awa", all: "Barlıǵı", other: "Basqa", loading: "Júklenbekte",
+  back: "Artqa", save: "Saqlaw", cancel: "Biykar etiw", close: "Jabıw", done: "Tayın", ready: "Tayar", go_back: "Artqa qaytıw",
+  retry: "Qayta urınıw", saved: "Saqlandı", other: "Basqa", loading: "Júklenbekte",
   // Telegram tashqarisida
   outside_t: "Telegram arqalı ashıń", outside_d: "Kettik tek Telegram ishinde isleydi.", outside_b: "Telegramda ashıw",
   // Ro'yxatdan o'tish
+  slogan: "Orın bar.\nKettik!",
   reg_role: "Siz kimsiz?", passenger: "Jolawshı", passenger_d: "Taksi izleymen",
   driver: "Aydawshı", driver_d: "Jolawshı tasıyman",
   reg_role_note: "Keyin profilden almastırıwǵa boladı.",
   reg_phone: "Telefon nomerińiz", reg_phone_d: "Nomer tek Telegram arqalı alınadı, qolda jazılmaydı.",
-  consent_p: "Nomerińizdi tek aydawshı bolıp dizimnen ótkenler kóredi. Qálegen daǵazada onı jasırıwıńız múmkin.",
-  consent_d: "Daǵazańız ashıq turǵanda nomerińizdi dizimnen ótken jolawshılar kóredi.",
+  consent: "Daǵazańız ashıq turǵanda nomerińizdi ekinshi tárep kóredi.",
   consent_x: "Akkauntti óshirseńiz, nomerińiz de óshiriledi.",
-  share: "Nomerdi jiberiw", waiting: "Kútilmekte", waiting_d: "Nomerińiz botqa kelip atır.",
-  phone_late: "Nomer ele kelmedi.", phone_denied: "Nomer jiberilmedi. Dawam etiw ushın nomer kerek.",
-  write_t: "Xabarlarǵa ruqsat", write_d: "Daǵaza waqtı tawsılıp atırǵanda bot sizge jazadı.",
+  share: "Nomerdi jiberiw", waiting: "Kútilmekte", waiting_d: "Telegram aynasında ruqsat beriń.",
+  phone_late: "Nomer ele kelmedi", phone_late_d: "Internetti tekserip, qayta urınıń.",
+  phone_no: "Nomer jiberilmedi", phone_no_new: "Dawam etiw ushın nomer kerek.", phone_no_old: "Siz ruqsat bermedińiz. Eski nomer ózgermedi.",
+  write_t: "Xabarlarǵa ruqsat", write_d: "Daǵazańız ózi jabılsa, bot sizge xabar beredi.",
   write_b: "Ruqsat beriw", write_skip: "Házir emes",
-  reg_car: "Mashinańız", car_type: "Túri", car_brand: "Markası", car_brand_ph: "Markasın jazıń", car_color: "Reńi",
-  car_plate: "Mámleketlik nomeri", car_seats: "Jolawshı orınları",
-  t_sedan: "Jeńil mashina", t_minivan: "Miniven", t_bus: "Mikroavtobus",
+  reg_car: "Mashinańız", car_brand: "Markası", car_brand_ph: "Markasın jazıń", car_color: "Reńi",
+  car_plate: "Mámleketlik nomeri", car_sample: "Úlgi: {s}", car_region: "Region kodı", plate_own: "Jeke", plate_state: "Mámleketlik", plate_kind: "Nomer túri", car_seats: "Jolawshı orınları",
+  color_own: "Basqa reń", color_own_d: "Dizimde joq bolsa, ózińiz jazıń", color_ph: "Mısalı: Kók-jasıl", color_list: "Dizimge qaytıw",
   c_white: "Aq", c_black: "Qara", c_silver: "Kúmis", c_grey: "Kúl reń", c_blue: "Kók", c_red: "Qızıl",
   c_green: "Jasıl", c_yellow: "Sarı", c_brown: "Qońır", c_beige: "Bej",
   // Pastki menyu
-  nav_list: "Dizim", nav_mine: "Daǵazam", nav_me: "Profil",
+  nav_mine: "Daǵazam", nav_me: "Profil",
   // Ro'yxat
   taxis: "Taksiler", passengers: "Jolawshılar", from: "Qay jerden", to: "Qay jerge", swap: "Almastırıw",
-  any: "Qálegen jer", any_stop: "Qálegen bándirgi", people_q: "Neshe adam", district: "Rayon", stop: "Bándirgi",
-  now: "Házir", now_long: "Házir, tolsa ketemen", sched: "Rejelestirilgen", today: "Búgin", tomorrow: "Erteń",
-  seats_n: "{n} orın bos", people_n: "{n} adam", deal: "Kelisiledi", sum: "{n} sum",
+  all_routes: "Barlıq jónelisler", filter: "Filtr", show_taxi: "Kórsetiw: {n} taksi", show_pass: "Kórsetiw: {n} adam", clear: "Tazalaw",
+  any: "Qálegen jer", which_stop: "{d}: qaysı bándirgi?", people_q: "Neshe adam",
+  door: "Mánzilden mánzilge", door_a: "Mánzilden", door_b: "Mánzilge",
+  door_find: "Úyińizden alıp, úyge shekem aparadı", door_find_d: "Úyinen alıp, úyge shekem aparıw kerek",
+  door_pick: "Úyińizden alıp, úyge shekem aparıw kerek", door_pick_d: "Úyinen alıp, úyge shekem alıp barasız",
+  door_note: "Aydawshı sizdi úyińizden alıp, mánzilińizge shekem aparadı. Anıq mánzildi telefonda kelisesiz.",
+  door_note_d: "Jolawshını úyinen alıp, mánziline shekem alıp barasız. Anıq mánzildi telefonda kelisesiz.",
+  now: "Házir", sched: "Rejelestirilgen", today: "Búgin", tomorrow: "Erteń",
+  seats_n: "{n} orın bos", people_n: "{n} adam", deal: "Kelisiledi", currency: "swm",
   stale: "Jańalanbay atır", updating: "Jańalanbaqta",
   empty_taxi: "Házirshe taksi joq", empty_taxi_d: "Daǵaza beriń: aydawshılar sizdi dizimde kóredi.",
   empty_pass: "Házirshe jolawshı joq", empty_pass_d: "Daǵaza beriń: jolawshılar sizdi dizimde kóredi.",
-  need_taxi: "Maǵan taksi kerek", give_ad: "Daǵaza beriw", waiting_n: "{to}: házir {n} adam kútip tur",
+  all_taxi: "Barlıq taksilerdi kóriw", all_pass: "Barlıq jolawshılardı kóriw",
+  need_taxi: "Maǵan taksi kerek", give_ad: "Daǵaza beriw",
   call: "Qońıraw etiw", copy: "Nusqa alıw", copied: "Nusqa alındı", hidden_phone: "Nomeri jasırılǵan",
-  only_driver: "Jolawshı nomerin tek aydawshılar kóredi.", ago_now: "házir ǵana", ago_min: "{n} min aldın", ago_hour: "{n} saat aldın",
-  gone: "Bul daǵaza jabılǵan", mine_badge: "Sizdiki",
+  only_driver: "Jolawshı nomerin tek aydawshılar kóredi.", need_car: "Aldın mashinańızdı qosıń",
+  gone: "Bul daǵaza jabılǵan", gone_taxi: "Taksi tolǵan yamasa ketip qalǵan. Dizimnen basqa taksini tańlań.", gone_pass: "Jolawshı taksi tapqan yamasa daǵazasın japqan. Dizimnen basqasın tańlań.",
+  see_taxi: "Taksilerdi kóriw", see_pass: "Jolawshılardı kóriw", mine_badge: "Sizdiki",
   // Shikoyat
   report: "Shaǵım", report_t: "Ne boldı?", r_fake: "Jalǵan daǵaza", r_phone: "Nadurıs nomer", r_rude: "Qopallıq", r_other: "Basqa",
-  report_ok: "Shaǵım qabıl etildi",
+  report_send: "Shaǵım jiberiw", report_ok: "Shaǵım qabıl etildi",
   // E'lon berish
-  new_taxi: "Taksi daǵazası", new_pass: "Taksi kerek", when: "Qashan", plan: "Rejelestiriw", time: "Saat", minute: "Minut",
-  when_pass_now: "Házir", free_seats: "Bos orınlar", price: "Baha", price_ph: "Mısalı: 20 000", price_sum: "Summa", people: "Neshe adam",
-  note: "Qısqa izoh", note_ph: "Mısalı: júgim bar", hide: "Nomerimdi jasırıw", hide_d: "Aydawshı daǵazanı kóredi, biraq qońıraw ete almaydı.",
-  preview: "Kórip shıǵıw", preview_t: "Daǵaza usınday kórinedi", publish: "Daǵazanı shıǵarıw", edit: "Dúzetiw",
+  new_taxi: "Taksi daǵazası", new_pass: "Taksi kerek", my_ways: "Meniń jollarım", when: "Qashan", day: "Kún", hour: "Saat", minute: "Minut",
+  price: "Baha", price_ph: "Mısalı: 20 000", price_need: "Bahanı jazıń yamasa «Kelisiledi»ni belgileń.",
+  cars_n: "Bir taksige 4 adam sıyadı. Keminde {n} taksi kerek boladı.",
+  note: "Túsindirme", note_ph: "Mısalı: júgim bar", phone_seen: "Nomerińizdi aydawshılar kóredi hám sizge qońıraw etedi.",
+  publish: "Daǵazanı shıǵarıw", sending: "Jiberilmekte", published: "Daǵazańız dizimge shıqtı",
   // Mening e'lonim
-  mine_t: "Meniń daǵazam", mine_none: "Ashıq daǵazańız joq", mine_none_d: "Bir minutta daǵaza beriń.",
-  last_t: "Aqırǵı daǵaza", free_now: "bos orın", of_total: "{n} orınnan", full: "Toldı", took: "Otırdı", left: "Tústi",
-  departed: "Kettim", close_ad: "Daǵazanı jabıw", close_q: "Daǵaza jabılsın ba?", found: "Taksi taptım",
-  until: "{t} da jabıladı", extend: "Uzaytıw", extended: "Uzaytıldı", return_ad: "Qaytaman", repeat: "Qayta daǵaza beriw", add_sched: "Rejeli daǵaza qosıw", add_now: "Házirgi daǵaza qosıw",
-  full_d: "Dizimnen tústi. Orın bosasa «Tústi» basıń.",
+  mine_t: "Meniń daǵazam", mine_none: "Bir minutta daǵaza beriń", new_ad: "Jańa daǵaza beriw",
+  auto_t: "Daǵaza ózi jabıldı", auto_d: "{n} minut dawamında orın sanı ózgermedi.", auto_p: "{n} minut dawamında adam sanı ózgermedi.",
+  last_t: "Sońǵı daǵaza", free_now: "bos orın", people_now: "adam", full: "Toldı", took: "Otırdı", left: "Tústi", joined: "Qosıldı", parted: "Ketti",
+  departed: "Kettim", close_ad: "Daǵazanı jabıw", close_q: "Daǵaza jabılsın ba?", close_yes: "Awa, jabıw", closed: "Daǵaza jabıldı", found: "Taksi taptım",
+  match: "Usı jónelistegi jolawshılar", return_ad: "Qaytaman", repeat: "Qayta daǵaza beriw", add_sched: "Rejelestirilgen daǵaza qosıw", add_now: "Házirgi daǵaza qosıw",
+  full_d: "Daǵaza dizimnen alındı. Orın bosasa, «Tústi» túymesin basıń.",
+  pass_d: "Daǵazańızdı aydawshılar dizimde kórip tur. Bir bólegińiz taksi tapsa, adam sanın azaytıń.",
+  bye: "Aq jol!", bye_return: "Qaytıwǵa daǵaza beriw",
   // Profil
-  name: "Atıńız", alphabet: "Álipbe", role: "Rol", phone: "Telefon", car: "Mashina",
-  phone_new: "Nomerdi jańalaw", delete_me: "Akkauntti óshiriw",
-  delete_q: "Akkaunt, nomer hám mashina maǵlıwmatı óshirilsin be? Ashıq daǵazalar jabıladı.",
-  role_q: "Rol almassa, ashıq daǵazańız jabıladı. Dawam etesiz be?", admin: "Admin bólimi", deleted: "Akkaunt óshirildi",
+  name: "Atıńız", alphabet: "Álipbe", alphabet_swap: "Álipbe: {a}. Almastırıw", role: "Rol", phone: "Telefon", car: "Mashina",
+  phone_t: "Telefon nomeri", phone_cur: "Házirgi nomer", phone_edit: "Telefon nomerin ózgertiw", phone_done: "Nomer jańalandı",
+  phone_new_d: "Nomer tek Telegramnan alınadı. Basqa nomer kerek bolsa, dáslep onı Telegram sazlawlarında almastırıń.",
+  car_edit: "Mashinanı ózgertiw", car_none: "Mashinańızdı qosıń", car_none_d: "Daǵaza beriw ushın mashina maǵlıwmatı kerek.", car_add: "Mashina qosıw",
+  role_q: "Roldi almastırasız ba?", role_to_p: "Jolawshı bolsańız, ashıq daǵazańız jabıladı.", role_to_d: "Aydawshı bolsańız, ashıq daǵazańız jabıladı.",
+  role_yes: "Awa, almastırıw", role_no_d: "Aydawshı bolıp qalıw", role_no_p: "Jolawshı bolıp qalıw",
+  delete_me: "Akkauntti óshiriw", delete_q: "Akkaunt óshirilsin be?", delete_d: "Atıńız, nomerińiz hám mashina maǵlıwmatı óshiriledi. Ashıq daǵazalarıńız jabıladı.", delete_yes: "Awa, óshiriw",
+  admin: "Admin bólimi", deleted: "Akkaunt óshirildi",
   // Holatlar va xatolar
   blocked_t: "Akkaunt bloklanǵan", blocked_d: "Bul qátelik dep oylasańız, adminge jazıń.",
-  limit_t: "Xızmet 05:00 de tiklenedi", limit_d: "Búgingi biypul limit tawsıldı. Tómende aqırǵı saqlanǵan dizim.",
-  offline_t: "Baylanıs joq", offline_d: "Internetti tekserip, qayta urınıń.",
+  limit_t: "Xızmet 05:00 de tiklenedi", limit_d: "Búgingi limit tawsıldı. Tómende sońǵı saqlanǵan dizim.",
+  offline_t: "Baylanıs joq", offline_d: "Internetti tekserip, qayta urınıń.", offline_at: "{t} da saqlanǵan dizim",
+  auth_t: "Sessiya eskirgen", auth_d: "Qosımshanı jabıp, Telegramnan qayta ashıń.", auth_b: "Qosımshanı jabıw",
   e_auth: "Sessiya eskirgen. Qosımshanı Telegramnan qayta ashıń.", e_net: "Baylanıs joq. Qayta urınıń.", e_limit: "Xızmet 05:00 de tiklenedi.",
   e_bad: "Maǵlıwmat tolıq emes.", e_server: "Qátelik shıqtı. Qayta urınıń.", e_gone: "Bul daǵaza jabılǵan.",
   e_seats: "Orın sanı ózgermedi.", e_rate_post: "Bir saatta 5 daǵazadan artıq beriwge bolmaydı.", e_rate_phone: "Bir saatta 30 nomerden artıq ashıwǵa bolmaydı.",
   e_past: "Bul waqıt ótip ketken.", e_same: "Eki tárepte bir bándirgi turıptı.", e_plate: "Nomer úlgisi: 95 A 123 BC",
   e_stop: "Bul bándirgi házir islemeydi.", e_open: "Sizde usınday ashıq daǵaza bar.", e_blocked: "Akkaunt bloklanǵan.",
-  e_forbidden: "Ruqsat joq.", e_reported: "Siz shaǵım jibergensiz.", e_price: "Bahanı durıs jazıń.", e_not_yet: "Ele uzaytıwdıń keregi joq.",
+  e_forbidden: "Ruqsat joq.", e_reported: "Siz shaǵım jibergensiz.", e_price: "Bahanı durıs jazıń.",
 } as const;
 
 export const BOT = {
@@ -80,7 +98,7 @@ export const BOT = {
   phone_ok: "✅ Nomerińiz qabıl etildi. Qosımshaǵa qaytıń.",
   phone_foreign: "Bul basqa adamnıń nomeri. Qosımshadaǵı «Nomerdi jiberiw» túymesin basıń.",
   phone_blocked: "Bul nomer yamasa akkaunt bloklanǵan.",
-  now: "Házir, tolsa ketemen", now_p: "Házir", today: "Búgin", tomorrow: "Erteń", deal: "Kelisiledi", sum: "{n} sum",
+  now: "Házir, tolsa ketemen", now_p: "Házir", today: "Búgin", tomorrow: "Erteń", deal: "Kelisiledi", sum: "{n} swm",
   left_n: "{n} orın qaldı", full: "TOLDI", closed: "Jabıldı", people: "{n} adam",
   b_take: "+1 otırdı", b_free: "−1 tústi", b_depart: "Kettim", b_close: "Jabıw", b_extend: "Uzaytıw", b_full: "Toldı",
   b_found: "Taksi taptım", b_return: "Qaytaman", b_repeat: "Qayta daǵaza beriw", b_open: "Ashıw",
@@ -92,19 +110,28 @@ export const BOT = {
 } as const;
 
 export const ADMIN = {
-  a_places: "Orınlar", a_posts: "Daǵazalar", a_reports: "Shaǵımlar", a_users: "Paydalanıwshılar", a_groups: "Toparlar",
-  a_settings: "Sazlawlar", a_log: "Jurnal", a_stats: "Kórsetkishler", a_none: "Bos",
-  a_on: "Qosıw", a_off: "Jasırıw", a_hidden: "Jasırılǵan", a_up: "Joqarı", a_down: "Tómen", a_add_stop: "Bándirgi qosıw", a_lat: "Latınsha", a_cyr: "Kirillshe",
+  a_places: "Rayonlar hám bándirgiler", a_posts: "Daǵazalar", a_reports: "Shaǵımlar", a_users: "Paydalanıwshılar", a_groups: "Toparlar",
+  a_settings: "Sazlawlar", a_log: "Jurnal", a_none: "Bos", a_none_rep: "Jańa shaǵım joq", a_none_user: "Tabılmadı. Nomerdiń keminde 4 sanın jazıń.",
+  a_hidden: "Jasırılǵan", a_up: "Joqarı", a_edit: "Dúzetiw", a_add_stop: "Bándirgi qosıw", a_new_stop: "{d}: jańa bándirgi", a_lat: "Latınsha", a_cyr: "Kirillshe", a_cyr_d: "Kirillshesi ózi jazıladı, kerek bolsa dúzetiń.",
   a_stop_busy: "Bul orında {n} ashıq daǵaza bar. Sonda da jasırılsın ba?",
   a_usage_warn: "Kúnlik limit {n}% jumsalǵan. Jańa rayon qosılsın ba?",
   a_need_stops: "Aldın bándirgi qosıń",
-  a_today: "Búgingi daǵazalar", a_full: "Tolǵan taksiler", a_drivers: "Belsendi aydawshılar", a_all_users: "Paydalanıwshılar",
+  a_today: "Búgingi daǵazalar", a_full: "Tolǵan taksiler", a_drivers: "Belsendi aydawshılar",
   a_usage: "Kúnlik limit", a_u_req: "Server sorawları", a_u_read: "Bazadan oqıw", a_u_write: "Bazaǵa jazıw", a_u_do: "Janlı baylanıs", a_u_bot: "Bot xabarları",
   a_u_none: "Cloudflare statistikası ele jalǵanbaǵan", a_at: "{t} da jańalanǵan",
-  a_find: "Telefon yamasa mashina nomeri", a_search: "Izlew", a_block: "Bloklaw", a_unblock: "Bloktan shıǵarıw", a_block_q: "Bloklansın ba? Ashıq daǵazaları jabıladı.",
-  a_blocked: "Bloklanǵan", a_open_n: "{n} ashıq daǵaza", a_rep_n: "{n} shaǵım", a_done: "Kórildi",
-  a_g_pending: "Tastıyıqlaw kútilmekte", a_g_active: "Qosılǵan", a_g_off: "Óshirilgen", a_g_removed: "Bot shıǵarılǵan", a_add_route: "Baǵdar qosıw", a_both: "Eki tárepke de",
-  a_dur: "Daǵaza múddeti, minut", a_warn: "Eskertiw, minut qalǵanda",
+  a_find: "Telefon yamasa mashina nomeri", a_block: "Bloklaw", a_unblock: "Bloktan shıǵarıw", a_block_q: "{u} bloklansın ba?", a_block_d: "Ashıq daǵazaları jabıladı. Usı nomer hám Telegram akkauntı menen qosımshaǵa kire almaydı.", a_block_yes: "Awa, bloklaw",
+  a_block_ok: "Bloklandı", a_unblock_ok: "Bloktan shıǵarıldı",
+  a_blocked: "Bloklanǵan", a_open_n: "{n} ashıq daǵaza", a_rep_n: "{n} shaǵım", a_rep_of: "Usı adam haqqında: {n} shaǵım", a_done: "Kórildi",
+  a_g_pending: "Kútip tur", a_g_active: "Qosılǵan", a_g_off: "Óshirilgen", a_g_removed: "Bot shıǵarılǵan", a_g_d: "Bot usı toparǵa qosıldı. Tastıyıqlasańız, taksi daǵazaları toparǵa da shıǵadı.",
+  a_g_no: "Biykar etiw", a_g_yes: "Tastıyıqlaw", a_g_stop: "Óshirip qoyıw", a_g_on: "Qosıw", a_del: "Óshiriw", a_add_route: "Jónelis qosıw", a_both: "Eki tárepke de",
+  a_dur: "Daǵazanıń ózi jabılıwı", a_dur_d: "Orın yamasa adam sanı usı waqıt ishinde ózgermese, daǵaza jabıladı.",
+  a_warn: "Bottıń sorawı", a_warn_d: "Jabılıwına usınsha waqıt qalǵanda bot «Ele orın bar ma?» dep soraydı.", a_min: "minut",
+  a_yesterday: "Keshe",
+  a_l_block: "Paydalanıwshı bloklandı", a_l_unblock: "Paydalanıwshı bloktan shıǵarıldı", a_l_report: "Shaǵım kórildi",
+  a_l_stop_new: "Bándirgi qosıldı", a_l_stop_edit: "Bándirgi dúzetildi", a_l_stop_on: "Bándirgi kórsetildi", a_l_stop_off: "Bándirgi jasırıldı",
+  a_l_district_edit: "Rayon dúzetildi", a_l_district_on: "Rayon qosıldı", a_l_district_off: "Rayon jasırıldı",
+  a_l_group_active: "Topar tastıyıqlandı", a_l_group_off: "Topar óshirip qoyıldı", a_l_group_edit: "Topar álipbesi ózgerdi", a_l_route_on: "Jónelis qosıldı", a_l_route_off: "Jónelis óshirildi",
+  a_l_settings: "Sazlaw ózgerdi",
 } as const;
 
 export type AppKey = keyof typeof APP;
@@ -129,3 +156,8 @@ export function whenText(at: number | null, now: number, words: { now: string; t
   return `${day}.${m} ${timeOf(at)}`;
 }
 export const priceText = (price: number | null, a: Alphabet | null) => (price === null ? bt(a, "deal") : bt(a, "sum", { n: showSum(price) }));
+/** Oddiy rang nomi: "Summit White" → "Aq". Haydovchi o'zi yozgan rang o'zgarmaydi */
+export const colorText = (c: string, a: Alphabet | null) => {
+  const base = (COLORS as readonly string[]).includes(c) ? c : PAINT[c]?.[0];
+  return base ? tr(APP[`c_${base}` as AppKey], a) : c;
+};

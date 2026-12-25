@@ -229,7 +229,7 @@ describe("Faza 5: guruhlar va himoya", () => {
 });
 
 describe("yozish byudjeti", () => {
-  it("yangi e'lon 15 qatordan, +1/−1 6 qatordan oshmaydi (bot chati va guruh posti bilan)", async () => {
+  it("yangi e'lon 15 qatordan, +1/−1 7 qatordan oshmaydi (bot chati va guruh posti bilan)", async () => {
     await group(); await driver(1);
     let rows = 0;
     const add = (r: D1Result) => { rows += r.meta.rows_written; return r; };
@@ -238,6 +238,6 @@ describe("yozish byudjeti", () => {
     const { row } = await createPost(e, 1, parseNewPost({ kind: "now", fromStop: 1, toStop: 3, seats: 4 }, now), now);
     console.log("yangi e'lon:", rows); expect(rows).toBeGreaterThan(3); expect(rows).toBeLessThanOrEqual(15);
     rows = 0; await applyOp(e, 1, row.id, "take", "budget-key");
-    console.log("+1:", rows); expect(rows).toBeLessThanOrEqual(6);
+    console.log("+1:", rows); expect(rows).toBeLessThanOrEqual(7);
   });
 });

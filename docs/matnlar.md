@@ -6,20 +6,21 @@ Bu fayl avtomatik yaratiladi (`npm run texts`). Matnni o'zgartirish uchun `share
 
 | Kalit | Latın | Кирилл |
 | --- | --- | --- |
-| next | Dawam etiw | Даўам етиў |
 | back | Artqa | Артқа |
 | save | Saqlaw | Сақлаў |
 | cancel | Biykar etiw | Бийкар етиў |
 | close | Jabıw | Жабыў |
+| done | Tayın | Тайын |
+| ready | Tayar | Таяр |
+| go_back | Artqa qaytıw | Артқа қайтыў |
 | retry | Qayta urınıw | Қайта урыныў |
 | saved | Saqlandı | Сақланды |
-| yes | Awa | Аўа |
-| all | Barlıǵı | Барлығы |
 | other | Basqa | Басқа |
 | loading | Júklenbekte | Жүкленбекте |
 | outside_t | Telegram arqalı ashıń | Телеграм арқалы ашың |
 | outside_d | Kettik tek Telegram ishinde isleydi. | Кеттик тек Телеграм ишинде ислейди. |
 | outside_b | Telegramda ashıw | Телеграмда ашыў |
+| slogan | Orın bar. ⏎ Kettik! | Орын бар. ⏎ Кеттик! |
 | reg_role | Siz kimsiz? | Сиз кимсиз? |
 | passenger | Jolawshı | Жолаўшы |
 | passenger_d | Taksi izleymen | Такси излеймен |
@@ -28,28 +29,35 @@ Bu fayl avtomatik yaratiladi (`npm run texts`). Matnni o'zgartirish uchun `share
 | reg_role_note | Keyin profilden almastırıwǵa boladı. | Кейин профилден алмастырыўға болады. |
 | reg_phone | Telefon nomerińiz | Телефон номериңиз |
 | reg_phone_d | Nomer tek Telegram arqalı alınadı, qolda jazılmaydı. | Номер тек Телеграм арқалы алынады, қолда жазылмайды. |
-| consent_p | Nomerińizdi tek aydawshı bolıp dizimnen ótkenler kóredi. Qálegen daǵazada onı jasırıwıńız múmkin. | Номериңизди тек айдаўшы болып дизимнен өткенлер көреди. Қәлеген дағазада оны жасырыўыңыз мүмкин. |
-| consent_d | Daǵazańız ashıq turǵanda nomerińizdi dizimnen ótken jolawshılar kóredi. | Дағазаңыз ашық турғанда номериңизди дизимнен өткен жолаўшылар көреди. |
+| consent | Daǵazańız ashıq turǵanda nomerińizdi ekinshi tárep kóredi. | Дағазаңыз ашық турғанда номериңизди екинши тәреп көреди. |
 | consent_x | Akkauntti óshirseńiz, nomerińiz de óshiriledi. | Аккаунтти өширсеңиз, номериңиз де өшириледи. |
 | share | Nomerdi jiberiw | Номерди жибериў |
 | waiting | Kútilmekte | Күтилмекте |
-| waiting_d | Nomerińiz botqa kelip atır. | Номериңиз ботқа келип атыр. |
-| phone_late | Nomer ele kelmedi. | Номер еле келмеди. |
-| phone_denied | Nomer jiberilmedi. Dawam etiw ushın nomer kerek. | Номер жиберилмеди. Даўам етиў ушын номер керек. |
+| waiting_d | Telegram aynasında ruqsat beriń. | Телеграм айнасында руқсат бериң. |
+| phone_late | Nomer ele kelmedi | Номер еле келмеди |
+| phone_late_d | Internetti tekserip, qayta urınıń. | Ынтернетти тексерип, қайта урының. |
+| phone_no | Nomer jiberilmedi | Номер жиберилмеди |
+| phone_no_new | Dawam etiw ushın nomer kerek. | Даўам етиў ушын номер керек. |
+| phone_no_old | Siz ruqsat bermedińiz. Eski nomer ózgermedi. | Сиз руқсат бермедиңиз. Ески номер өзгермеди. |
 | write_t | Xabarlarǵa ruqsat | Хабарларға руқсат |
-| write_d | Daǵaza waqtı tawsılıp atırǵanda bot sizge jazadı. | Дағаза ўақты таўсылып атырғанда бот сизге жазады. |
+| write_d | Daǵazańız ózi jabılsa, bot sizge xabar beredi. | Дағазаңыз өзи жабылса, бот сизге хабар береди. |
 | write_b | Ruqsat beriw | Руқсат бериў |
 | write_skip | Házir emes | Ҳәзир емес |
 | reg_car | Mashinańız | Машинаңыз |
-| car_type | Túri | Түри |
 | car_brand | Markası | Маркасы |
 | car_brand_ph | Markasın jazıń | Маркасын жазың |
 | car_color | Reńi | Реңи |
 | car_plate | Mámleketlik nomeri | Мәмлекетлик номери |
+| car_sample | Úlgi: {s} | Үлги: {s} |
+| car_region | Region kodı | Регион коды |
+| plate_own | Jeke | Жеке |
+| plate_state | Mámleketlik | Мәмлекетлик |
+| plate_kind | Nomer túri | Номер түри |
 | car_seats | Jolawshı orınları | Жолаўшы орынлары |
-| t_sedan | Jeńil mashina | Жеңил машина |
-| t_minivan | Miniven | Минивен |
-| t_bus | Mikroavtobus | Микроавтобус |
+| color_own | Basqa reń | Басқа рең |
+| color_own_d | Dizimde joq bolsa, ózińiz jazıń | Дизимде жоқ болса, өзиңиз жазың |
+| color_ph | Mısalı: Kók-jasıl | Мысалы: Көк-жасыл |
+| color_list | Dizimge qaytıw | Дизимге қайтыў |
 | c_white | Aq | Ақ |
 | c_black | Qara | Қара |
 | c_silver | Kúmis | Күмис |
@@ -60,7 +68,6 @@ Bu fayl avtomatik yaratiladi (`npm run texts`). Matnni o'zgartirish uchun `share
 | c_yellow | Sarı | Сары |
 | c_brown | Qońır | Қоңыр |
 | c_beige | Bej | Беж |
-| nav_list | Dizim | Дизим |
 | nav_mine | Daǵazam | Дағазам |
 | nav_me | Profil | Профил |
 | taxis | Taksiler | Таксилер |
@@ -68,38 +75,52 @@ Bu fayl avtomatik yaratiladi (`npm run texts`). Matnni o'zgartirish uchun `share
 | from | Qay jerden | Қай жерден |
 | to | Qay jerge | Қай жерге |
 | swap | Almastırıw | Алмастырыў |
+| all_routes | Barlıq jónelisler | Барлық жөнелислер |
+| filter | Filtr | Филтр |
+| show_taxi | Kórsetiw: {n} taksi | Көрсетиў: {n} такси |
+| show_pass | Kórsetiw: {n} adam | Көрсетиў: {n} адам |
+| clear | Tazalaw | Тазалаў |
 | any | Qálegen jer | Қәлеген жер |
-| any_stop | Qálegen bándirgi | Қәлеген бәндирги |
+| which_stop | {d}: qaysı bándirgi? | {d}: қайсы бәндирги? |
 | people_q | Neshe adam | Неше адам |
-| district | Rayon | Район |
-| stop | Bándirgi | Бәндирги |
+| door | Mánzilden mánzilge | Мәнзилден мәнзилге |
+| door_a | Mánzilden | Мәнзилден |
+| door_b | Mánzilge | Мәнзилге |
+| door_find | Úyińizden alıp, úyge shekem aparadı | Үйиңизден алып, үйге шекем апарады |
+| door_find_d | Úyinen alıp, úyge shekem aparıw kerek | Үйинен алып, үйге шекем апарыў керек |
+| door_pick | Úyińizden alıp, úyge shekem aparıw kerek | Үйиңизден алып, үйге шекем апарыў керек |
+| door_pick_d | Úyinen alıp, úyge shekem alıp barasız | Үйинен алып, үйге шекем алып барасыз |
+| door_note | Aydawshı sizdi úyińizden alıp, mánzilińizge shekem aparadı. Anıq mánzildi telefonda kelisesiz. | Айдаўшы сизди үйиңизден алып, мәнзилиңизге шекем апарады. Анық мәнзилди телефонда келисесиз. |
+| door_note_d | Jolawshını úyinen alıp, mánziline shekem alıp barasız. Anıq mánzildi telefonda kelisesiz. | Жолаўшыны үйинен алып, мәнзилине шекем алып барасыз. Анық мәнзилди телефонда келисесиз. |
 | now | Házir | Ҳәзир |
-| now_long | Házir, tolsa ketemen | Ҳәзир, толса кетемен |
 | sched | Rejelestirilgen | Режелестирилген |
 | today | Búgin | Бүгин |
 | tomorrow | Erteń | Ертең |
 | seats_n | {n} orın bos | {n} орын бос |
 | people_n | {n} adam | {n} адам |
 | deal | Kelisiledi | Келисиледи |
-| sum | {n} sum | {n} сум |
+| currency | swm | сўм |
 | stale | Jańalanbay atır | Жаңаланбай атыр |
 | updating | Jańalanbaqta | Жаңаланбақта |
 | empty_taxi | Házirshe taksi joq | Ҳәзирше такси жоқ |
 | empty_taxi_d | Daǵaza beriń: aydawshılar sizdi dizimde kóredi. | Дағаза бериң: айдаўшылар сизди дизимде көреди. |
 | empty_pass | Házirshe jolawshı joq | Ҳәзирше жолаўшы жоқ |
 | empty_pass_d | Daǵaza beriń: jolawshılar sizdi dizimde kóredi. | Дағаза бериң: жолаўшылар сизди дизимде көреди. |
+| all_taxi | Barlıq taksilerdi kóriw | Барлық таксилерди көриў |
+| all_pass | Barlıq jolawshılardı kóriw | Барлық жолаўшыларды көриў |
 | need_taxi | Maǵan taksi kerek | Маған такси керек |
 | give_ad | Daǵaza beriw | Дағаза бериў |
-| waiting_n | {to}: házir {n} adam kútip tur | {to}: ҳәзир {n} адам күтип тур |
 | call | Qońıraw etiw | Қоңыраў етиў |
 | copy | Nusqa alıw | Нусқа алыў |
 | copied | Nusqa alındı | Нусқа алынды |
 | hidden_phone | Nomeri jasırılǵan | Номери жасырылған |
 | only_driver | Jolawshı nomerin tek aydawshılar kóredi. | Жолаўшы номерин тек айдаўшылар көреди. |
-| ago_now | házir ǵana | ҳәзир ғана |
-| ago_min | {n} min aldın | {n} мин алдын |
-| ago_hour | {n} saat aldın | {n} саат алдын |
+| need_car | Aldın mashinańızdı qosıń | Алдын машинаңызды қосың |
 | gone | Bul daǵaza jabılǵan | Бул дағаза жабылған |
+| gone_taxi | Taksi tolǵan yamasa ketip qalǵan. Dizimnen basqa taksini tańlań. | Такси толған ямаса кетип қалған. Дизимнен басқа таксини таңлаң. |
+| gone_pass | Jolawshı taksi tapqan yamasa daǵazasın japqan. Dizimnen basqasın tańlań. | Жолаўшы такси тапқан ямаса дағазасын жапқан. Дизимнен басқасын таңлаң. |
+| see_taxi | Taksilerdi kóriw | Таксилерди көриў |
+| see_pass | Jolawshılardı kóriw | Жолаўшыларды көриў |
 | mine_badge | Sizdiki | Сиздики |
 | report | Shaǵım | Шағым |
 | report_t | Ne boldı? | Не болды? |
@@ -107,65 +128,91 @@ Bu fayl avtomatik yaratiladi (`npm run texts`). Matnni o'zgartirish uchun `share
 | r_phone | Nadurıs nomer | Надурыс номер |
 | r_rude | Qopallıq | Қопаллық |
 | r_other | Basqa | Басқа |
+| report_send | Shaǵım jiberiw | Шағым жибериў |
 | report_ok | Shaǵım qabıl etildi | Шағым қабыл етилди |
 | new_taxi | Taksi daǵazası | Такси дағазасы |
 | new_pass | Taksi kerek | Такси керек |
+| my_ways | Meniń jollarım | Мениң жолларым |
 | when | Qashan | Қашан |
-| plan | Rejelestiriw | Режелестириў |
-| time | Saat | Саат |
+| day | Kún | Күн |
+| hour | Saat | Саат |
 | minute | Minut | Минут |
-| when_pass_now | Házir | Ҳәзир |
-| free_seats | Bos orınlar | Бос орынлар |
 | price | Baha | Баҳа |
 | price_ph | Mısalı: 20 000 | Мысалы: 20 000 |
-| price_sum | Summa | Сумма |
-| people | Neshe adam | Неше адам |
-| note | Qısqa izoh | Қысқа изоҳ |
+| price_need | Bahanı jazıń yamasa «Kelisiledi»ni belgileń. | Баҳаны жазың ямаса «Келисиледи»ни белгилең. |
+| cars_n | Bir taksige 4 adam sıyadı. Keminde {n} taksi kerek boladı. | Бир таксиге 4 адам сыяды. Кеминде {n} такси керек болады. |
+| note | Túsindirme | Түсиндирме |
 | note_ph | Mısalı: júgim bar | Мысалы: жүгим бар |
-| hide | Nomerimdi jasırıw | Номеримди жасырыў |
-| hide_d | Aydawshı daǵazanı kóredi, biraq qońıraw ete almaydı. | Айдаўшы дағазаны көреди, бирақ қоңыраў ете алмайды. |
-| preview | Kórip shıǵıw | Көрип шығыў |
-| preview_t | Daǵaza usınday kórinedi | Дағаза усындай көринеди |
+| phone_seen | Nomerińizdi aydawshılar kóredi hám sizge qońıraw etedi. | Номериңизди айдаўшылар көреди ҳәм сизге қоңыраў етеди. |
 | publish | Daǵazanı shıǵarıw | Дағазаны шығарыў |
-| edit | Dúzetiw | Дүзетиў |
+| sending | Jiberilmekte | Жиберилмекте |
+| published | Daǵazańız dizimge shıqtı | Дағазаңыз дизимге шықты |
 | mine_t | Meniń daǵazam | Мениң дағазам |
-| mine_none | Ashıq daǵazańız joq | Ашық дағазаңыз жоқ |
-| mine_none_d | Bir minutta daǵaza beriń. | Бир минутта дағаза бериң. |
-| last_t | Aqırǵı daǵaza | Ақырғы дағаза |
+| mine_none | Bir minutta daǵaza beriń | Бир минутта дағаза бериң |
+| new_ad | Jańa daǵaza beriw | Жаңа дағаза бериў |
+| auto_t | Daǵaza ózi jabıldı | Дағаза өзи жабылды |
+| auto_d | {n} minut dawamında orın sanı ózgermedi. | {n} минут даўамында орын саны өзгермеди. |
+| auto_p | {n} minut dawamında adam sanı ózgermedi. | {n} минут даўамында адам саны өзгермеди. |
+| last_t | Sońǵı daǵaza | Соңғы дағаза |
 | free_now | bos orın | бос орын |
-| of_total | {n} orınnan | {n} орыннан |
+| people_now | adam | адам |
 | full | Toldı | Толды |
 | took | Otırdı | Отырды |
 | left | Tústi | Түсти |
+| joined | Qosıldı | Қосылды |
+| parted | Ketti | Кетти |
 | departed | Kettim | Кеттим |
 | close_ad | Daǵazanı jabıw | Дағазаны жабыў |
 | close_q | Daǵaza jabılsın ba? | Дағаза жабылсын ба? |
+| close_yes | Awa, jabıw | Аўа, жабыў |
+| closed | Daǵaza jabıldı | Дағаза жабылды |
 | found | Taksi taptım | Такси таптым |
-| until | {t} da jabıladı | {t} да жабылады |
-| extend | Uzaytıw | Узайтыў |
-| extended | Uzaytıldı | Узайтылды |
+| match | Usı jónelistegi jolawshılar | Усы жөнелистеги жолаўшылар |
 | return_ad | Qaytaman | Қайтаман |
 | repeat | Qayta daǵaza beriw | Қайта дағаза бериў |
-| add_sched | Rejeli daǵaza qosıw | Режели дағаза қосыў |
+| add_sched | Rejelestirilgen daǵaza qosıw | Режелестирилген дағаза қосыў |
 | add_now | Házirgi daǵaza qosıw | Ҳәзирги дағаза қосыў |
-| full_d | Dizimnen tústi. Orın bosasa «Tústi» basıń. | Дизимнен түсти. Орын босаса «Түсти» басың. |
+| full_d | Daǵaza dizimnen alındı. Orın bosasa, «Tústi» túymesin basıń. | Дағаза дизимнен алынды. Орын босаса, «Түсти» түймесин басың. |
+| pass_d | Daǵazańızdı aydawshılar dizimde kórip tur. Bir bólegińiz taksi tapsa, adam sanın azaytıń. | Дағазаңызды айдаўшылар дизимде көрип тур. Бир бөлегиңиз такси тапса, адам санын азайтың. |
+| bye | Aq jol! | Ақ жол! |
+| bye_return | Qaytıwǵa daǵaza beriw | Қайтыўға дағаза бериў |
 | name | Atıńız | Атыңыз |
 | alphabet | Álipbe | Әлипбе |
+| alphabet_swap | Álipbe: {a}. Almastırıw | Әлипбе: {a}. Алмастырыў |
 | role | Rol | Рол |
 | phone | Telefon | Телефон |
 | car | Mashina | Машина |
-| phone_new | Nomerdi jańalaw | Номерди жаңалаў |
+| phone_t | Telefon nomeri | Телефон номери |
+| phone_cur | Házirgi nomer | Ҳәзирги номер |
+| phone_edit | Telefon nomerin ózgertiw | Телефон номерин өзгертиў |
+| phone_done | Nomer jańalandı | Номер жаңаланды |
+| phone_new_d | Nomer tek Telegramnan alınadı. Basqa nomer kerek bolsa, dáslep onı Telegram sazlawlarında almastırıń. | Номер тек Телеграмнан алынады. Басқа номер керек болса, дәслеп оны Телеграм сазлаўларында алмастырың. |
+| car_edit | Mashinanı ózgertiw | Машинаны өзгертиў |
+| car_none | Mashinańızdı qosıń | Машинаңызды қосың |
+| car_none_d | Daǵaza beriw ushın mashina maǵlıwmatı kerek. | Дағаза бериў ушын машина мағлыўматы керек. |
+| car_add | Mashina qosıw | Машина қосыў |
+| role_q | Roldi almastırasız ba? | Ролди алмастырасыз ба? |
+| role_to_p | Jolawshı bolsańız, ashıq daǵazańız jabıladı. | Жолаўшы болсаңыз, ашық дағазаңыз жабылады. |
+| role_to_d | Aydawshı bolsańız, ashıq daǵazańız jabıladı. | Айдаўшы болсаңыз, ашық дағазаңыз жабылады. |
+| role_yes | Awa, almastırıw | Аўа, алмастырыў |
+| role_no_d | Aydawshı bolıp qalıw | Айдаўшы болып қалыў |
+| role_no_p | Jolawshı bolıp qalıw | Жолаўшы болып қалыў |
 | delete_me | Akkauntti óshiriw | Аккаунтти өшириў |
-| delete_q | Akkaunt, nomer hám mashina maǵlıwmatı óshirilsin be? Ashıq daǵazalar jabıladı. | Аккаунт, номер ҳәм машина мағлыўматы өширилсин бе? Ашық дағазалар жабылады. |
-| role_q | Rol almassa, ashıq daǵazańız jabıladı. Dawam etesiz be? | Рол алмасса, ашық дағазаңыз жабылады. Даўам етесиз бе? |
+| delete_q | Akkaunt óshirilsin be? | Аккаунт өширилсин бе? |
+| delete_d | Atıńız, nomerińiz hám mashina maǵlıwmatı óshiriledi. Ashıq daǵazalarıńız jabıladı. | Атыңыз, номериңиз ҳәм машина мағлыўматы өшириледи. Ашық дағазаларыңыз жабылады. |
+| delete_yes | Awa, óshiriw | Аўа, өшириў |
 | admin | Admin bólimi | Админ бөлими |
 | deleted | Akkaunt óshirildi | Аккаунт өширилди |
 | blocked_t | Akkaunt bloklanǵan | Аккаунт блокланған |
 | blocked_d | Bul qátelik dep oylasańız, adminge jazıń. | Бул қәтелик деп ойласаңыз, админге жазың. |
 | limit_t | Xızmet 05:00 de tiklenedi | Хызмет 05:00 де тикленеди |
-| limit_d | Búgingi biypul limit tawsıldı. Tómende aqırǵı saqlanǵan dizim. | Бүгинги бийпул лимит таўсылды. Төменде ақырғы сақланған дизим. |
+| limit_d | Búgingi limit tawsıldı. Tómende sońǵı saqlanǵan dizim. | Бүгинги лимит таўсылды. Төменде соңғы сақланған дизим. |
 | offline_t | Baylanıs joq | Байланыс жоқ |
 | offline_d | Internetti tekserip, qayta urınıń. | Ынтернетти тексерип, қайта урының. |
+| offline_at | {t} da saqlanǵan dizim | {t} да сақланған дизим |
+| auth_t | Sessiya eskirgen | Сессия ескирген |
+| auth_d | Qosımshanı jabıp, Telegramnan qayta ashıń. | Қосымшаны жабып, Телеграмнан қайта ашың. |
+| auth_b | Qosımshanı jabıw | Қосымшаны жабыў |
 | e_auth | Sessiya eskirgen. Qosımshanı Telegramnan qayta ashıń. | Сессия ескирген. Қосымшаны Телеграмнан қайта ашың. |
 | e_net | Baylanıs joq. Qayta urınıń. | Байланыс жоқ. Қайта урының. |
 | e_limit | Xızmet 05:00 de tiklenedi. | Хызмет 05:00 де тикленеди. |
@@ -184,7 +231,6 @@ Bu fayl avtomatik yaratiladi (`npm run texts`). Matnni o'zgartirish uchun `share
 | e_forbidden | Ruqsat joq. | Руқсат жоқ. |
 | e_reported | Siz shaǵım jibergensiz. | Сиз шағым жибергенсиз. |
 | e_price | Bahanı durıs jazıń. | Баҳаны дурыс жазың. |
-| e_not_yet | Ele uzaytıwdıń keregi joq. | Еле узайтыўдың кереги жоқ. |
 
 ## Bot
 
@@ -201,7 +247,7 @@ Bu fayl avtomatik yaratiladi (`npm run texts`). Matnni o'zgartirish uchun `share
 | today | Búgin | Бүгин |
 | tomorrow | Erteń | Ертең |
 | deal | Kelisiledi | Келисиледи |
-| sum | {n} sum | {n} сум |
+| sum | {n} swm | {n} сўм |
 | left_n | {n} orın qaldı | {n} орын қалды |
 | full | TOLDI | ТОЛДЫ |
 | closed | Jabıldı | Жабылды |
@@ -233,30 +279,30 @@ Bu fayl avtomatik yaratiladi (`npm run texts`). Matnni o'zgartirish uchun `share
 
 | Kalit | Latın | Кирилл |
 | --- | --- | --- |
-| a_places | Orınlar | Орынлар |
+| a_places | Rayonlar hám bándirgiler | Районлар ҳәм бәндиргилер |
 | a_posts | Daǵazalar | Дағазалар |
 | a_reports | Shaǵımlar | Шағымлар |
 | a_users | Paydalanıwshılar | Пайдаланыўшылар |
 | a_groups | Toparlar | Топарлар |
 | a_settings | Sazlawlar | Сазлаўлар |
 | a_log | Jurnal | Журнал |
-| a_stats | Kórsetkishler | Көрсеткишлер |
 | a_none | Bos | Бос |
-| a_on | Qosıw | Қосыў |
-| a_off | Jasırıw | Жасырыў |
+| a_none_rep | Jańa shaǵım joq | Жаңа шағым жоқ |
+| a_none_user | Tabılmadı. Nomerdiń keminde 4 sanın jazıń. | Табылмады. Номердиң кеминде 4 санын жазың. |
 | a_hidden | Jasırılǵan | Жасырылған |
 | a_up | Joqarı | Жоқары |
-| a_down | Tómen | Төмен |
+| a_edit | Dúzetiw | Дүзетиў |
 | a_add_stop | Bándirgi qosıw | Бәндирги қосыў |
+| a_new_stop | {d}: jańa bándirgi | {d}: жаңа бәндирги |
 | a_lat | Latınsha | Латынша |
 | a_cyr | Kirillshe | Кириллше |
+| a_cyr_d | Kirillshesi ózi jazıladı, kerek bolsa dúzetiń. | Кириллшеси өзи жазылады, керек болса дүзетиң. |
 | a_stop_busy | Bul orında {n} ashıq daǵaza bar. Sonda da jasırılsın ba? | Бул орында {n} ашық дағаза бар. Сонда да жасырылсын ба? |
 | a_usage_warn | Kúnlik limit {n}% jumsalǵan. Jańa rayon qosılsın ba? | Күнлик лимит {n}% жумсалған. Жаңа район қосылсын ба? |
 | a_need_stops | Aldın bándirgi qosıń | Алдын бәндирги қосың |
 | a_today | Búgingi daǵazalar | Бүгинги дағазалар |
 | a_full | Tolǵan taksiler | Толған таксилер |
 | a_drivers | Belsendi aydawshılar | Белсенди айдаўшылар |
-| a_all_users | Paydalanıwshılar | Пайдаланыўшылар |
 | a_usage | Kúnlik limit | Күнлик лимит |
 | a_u_req | Server sorawları | Сервер сораўлары |
 | a_u_read | Bazadan oqıw | Базадан оқыў |
@@ -266,19 +312,49 @@ Bu fayl avtomatik yaratiladi (`npm run texts`). Matnni o'zgartirish uchun `share
 | a_u_none | Cloudflare statistikası ele jalǵanbaǵan | Цлоудфларе статистикасы еле жалғанбаған |
 | a_at | {t} da jańalanǵan | {t} да жаңаланған |
 | a_find | Telefon yamasa mashina nomeri | Телефон ямаса машина номери |
-| a_search | Izlew | Ызлеў |
 | a_block | Bloklaw | Блоклаў |
 | a_unblock | Bloktan shıǵarıw | Блоктан шығарыў |
-| a_block_q | Bloklansın ba? Ashıq daǵazaları jabıladı. | Блоклансын ба? Ашық дағазалары жабылады. |
+| a_block_q | {u} bloklansın ba? | {u} блоклансын ба? |
+| a_block_d | Ashıq daǵazaları jabıladı. Usı nomer hám Telegram akkauntı menen qosımshaǵa kire almaydı. | Ашық дағазалары жабылады. Усы номер ҳәм Телеграм аккаунты менен қосымшаға кире алмайды. |
+| a_block_yes | Awa, bloklaw | Аўа, блоклаў |
+| a_block_ok | Bloklandı | Блокланды |
+| a_unblock_ok | Bloktan shıǵarıldı | Блоктан шығарылды |
 | a_blocked | Bloklanǵan | Блокланған |
 | a_open_n | {n} ashıq daǵaza | {n} ашық дағаза |
 | a_rep_n | {n} shaǵım | {n} шағым |
+| a_rep_of | Usı adam haqqında: {n} shaǵım | Усы адам ҳаққында: {n} шағым |
 | a_done | Kórildi | Көрилди |
-| a_g_pending | Tastıyıqlaw kútilmekte | Тастыйықлаў күтилмекте |
+| a_g_pending | Kútip tur | Күтип тур |
 | a_g_active | Qosılǵan | Қосылған |
 | a_g_off | Óshirilgen | Өширилген |
 | a_g_removed | Bot shıǵarılǵan | Бот шығарылған |
-| a_add_route | Baǵdar qosıw | Бағдар қосыў |
+| a_g_d | Bot usı toparǵa qosıldı. Tastıyıqlasańız, taksi daǵazaları toparǵa da shıǵadı. | Бот усы топарға қосылды. Тастыйықласаңыз, такси дағазалары топарға да шығады. |
+| a_g_no | Biykar etiw | Бийкар етиў |
+| a_g_yes | Tastıyıqlaw | Тастыйықлаў |
+| a_g_stop | Óshirip qoyıw | Өширип қойыў |
+| a_g_on | Qosıw | Қосыў |
+| a_del | Óshiriw | Өшириў |
+| a_add_route | Jónelis qosıw | Жөнелис қосыў |
 | a_both | Eki tárepke de | Еки тәрепке де |
-| a_dur | Daǵaza múddeti, minut | Дағаза мүддети, минут |
-| a_warn | Eskertiw, minut qalǵanda | Ескертиў, минут қалғанда |
+| a_dur | Daǵazanıń ózi jabılıwı | Дағазаның өзи жабылыўы |
+| a_dur_d | Orın yamasa adam sanı usı waqıt ishinde ózgermese, daǵaza jabıladı. | Орын ямаса адам саны усы ўақыт ишинде өзгермесе, дағаза жабылады. |
+| a_warn | Bottıń sorawı | Боттың сораўы |
+| a_warn_d | Jabılıwına usınsha waqıt qalǵanda bot «Ele orın bar ma?» dep soraydı. | Жабылыўына усынша ўақыт қалғанда бот «Еле орын бар ма?» деп сорайды. |
+| a_min | minut | минут |
+| a_yesterday | Keshe | Кеше |
+| a_l_block | Paydalanıwshı bloklandı | Пайдаланыўшы блокланды |
+| a_l_unblock | Paydalanıwshı bloktan shıǵarıldı | Пайдаланыўшы блоктан шығарылды |
+| a_l_report | Shaǵım kórildi | Шағым көрилди |
+| a_l_stop_new | Bándirgi qosıldı | Бәндирги қосылды |
+| a_l_stop_edit | Bándirgi dúzetildi | Бәндирги дүзетилди |
+| a_l_stop_on | Bándirgi kórsetildi | Бәндирги көрсетилди |
+| a_l_stop_off | Bándirgi jasırıldı | Бәндирги жасырылды |
+| a_l_district_edit | Rayon dúzetildi | Район дүзетилди |
+| a_l_district_on | Rayon qosıldı | Район қосылды |
+| a_l_district_off | Rayon jasırıldı | Район жасырылды |
+| a_l_group_active | Topar tastıyıqlandı | Топар тастыйықланды |
+| a_l_group_off | Topar óshirip qoyıldı | Топар өширип қойылды |
+| a_l_group_edit | Topar álipbesi ózgerdi | Топар әлипбеси өзгерди |
+| a_l_route_on | Jónelis qosıldı | Жөнелис қосылды |
+| a_l_route_off | Jónelis óshirildi | Жөнелис өширилди |
+| a_l_settings | Sazlaw ózgerdi | Сазлаў өзгерди |

@@ -51,7 +51,7 @@ Avval sinov (`staging`), keyin xuddi shu qadamlar asosiy muhit (`production`) uc
    ```sh
    curl -X POST https://<APP_URL>/bot/setup -H "x-setup-key: <WEBHOOK_SECRET>"
    ```
-7. **Bekatlar.** Botni oching, ro'yxatdan o'ting: Profil → Admin bólimi → Orınlar. Tumanlar bazada tayyor, bekatlar bo'sh.
+7. **Bekatlar.** Botni oching, ro'yxatdan o'ting: Profil → Admin bólimi → Rayonlar hám bándirgiler. Tumanlar bazada tayyor, bekatlar bo'sh.
 8. **Limit nazorati.** Cloudflare'da Account Analytics: Read ruxsatli token oching va `CF_API_TOKEN`, `CF_ACCOUNT_ID` nomlari bilan 5-qadamdagidek qo'shing. Usiz 70% va 90% ogohlantirishlari ishlamaydi.
 
 ### GitHub orqali avtomatik joylash

@@ -1,6 +1,6 @@
 import { InlineKeyboard } from "grammy";
 import { showPlate } from "../shared/rules";
-import { APP, bt, placeName, priceText, tr, whenText, type AppKey } from "../shared/texts";
+import { APP, bt, colorText, placeName, priceText, tr, whenText } from "../shared/texts";
 import { timeOf } from "../shared/time";
 import type { Alphabet, District, Stop } from "../shared/types";
 import type { Env } from "./env";
@@ -21,7 +21,7 @@ export const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;")
 const when = (r: Row, a: Alphabet | null, now: number) =>
   whenText(r.depart_at, now, { now: bt(a, r.kind === "pass" ? "now_p" : "now"), today: bt(a, "today"), tomorrow: bt(a, "tomorrow") });
 const route = (r: Row, a: Alphabet | null, m: PlaceMap) =>
-  `<b>${esc(placeName(m.d.get(r.from_district), a))} → ${esc(placeName(m.d.get(r.to_district), a))}</b>\n📍 ${esc(placeName(m.s.get(r.from_stop), a))} → ${esc(placeName(m.s.get(r.to_stop), a))}`;
+  `<b>${esc(placeName(m.d.get(r.from_district), a))} → ${esc(placeName(m.d.get(r.to_district), a))}</b>\n📍 ${r.door ? tr(APP.door, a) : `${esc(placeName(m.s.get(r.from_stop), a))} → ${esc(placeName(m.s.get(r.to_stop), a))}`}`;
 
 export function postText(r: Row, a: Alphabet | null, m: PlaceMap, now: number): string {
   const lines = [`${r.kind === "pass" ? "🙋" : "🚕"} ${route(r, a, m)}`, `🕐 ${when(r, a, now)}`];
@@ -30,7 +30,7 @@ export function postText(r: Row, a: Alphabet | null, m: PlaceMap, now: number): 
   else {
     if (!closed) lines.push(r.status === "full" ? `🔴 <b>${bt(a, "full")}</b>` : `💺 <b>${bt(a, "left_n", { n: r.seats_free })}</b>`);
     lines.push(`💰 ${priceText(r.price, a)}`);
-    if (r.type) lines.push(`🚗 ${esc(r.brand)}, ${tr(APP[`c_${r.color}` as AppKey] ?? "", a)}, <code>${showPlate(r.plate)}</code>`);
+    if (r.type) lines.push(`🚗 ${esc(r.brand)}, ${esc(colorText(r.color, a))}, <code>${showPlate(r.plate)}</code>`);
   }
   if (closed) lines.push(`⚪️ <b>${bt(a, "closed")}</b>`);
   return lines.join("\n");

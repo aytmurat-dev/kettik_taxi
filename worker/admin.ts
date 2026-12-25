@@ -1,5 +1,6 @@
 import { Hono } from "hono";
-import { clean, int, normPlate } from "../shared/rules";
+import { clean, int, normPlate, showPlate } from "../shared/rules";
+import { APP, type AppKey } from "../shared/texts";
 import { TZ, dateOf, utcDay } from "../shared/time";
 import type { Ctx } from "./api";
 import { ApiError, adminIds, body, hub, nowSec, type Env } from "./env";
@@ -15,6 +16,7 @@ admin.use("*", async (c, next) => {
   await next();
 });
 
+/** Jurnal odam o'qiydigan bo'lsin: amal nomi ilovada tarjima qilinadi, `detail` da ID emas, nomlar turadi */
 const log = (env: Env, id: number, action: string, detail = "") =>
   env.DB.prepare("INSERT INTO admin_log (admin_id, action, detail, created_at) VALUES (?, ?, ?, ?)").bind(id, action, detail.slice(0, 300), nowSec()).run();
 /** Bekatlar o'zgarsa, versiya oshadi va ochiq ilovalar ro'yxatni qayta yuklaydi */
@@ -64,19 +66,20 @@ admin.patch("/districts/:id", async (c) => {
   const set: { lat?: string; cyr?: string; enabled?: number } = "lat" in b ? names(b) : {};
   if (typeof b.enabled === "boolean") set.enabled = b.enabled ? 1 : 0;
   if (!Object.keys(set).length) throw new ApiError("bad");
-  await c.env.DB.prepare("UPDATE districts SET name_lat = coalesce(?, name_lat), name_cyr = coalesce(?, name_cyr), enabled = coalesce(?, enabled) WHERE id = ?")
-    .bind(set.lat ?? null, set.cyr ?? null, set.enabled ?? null, id).run();
-  await log(c.env, c.get("tg").id, "district", `${id} ${JSON.stringify(set)}`);
+  const d = await c.env.DB.prepare("UPDATE districts SET name_lat = coalesce(?, name_lat), name_cyr = coalesce(?, name_cyr), enabled = coalesce(?, enabled) WHERE id = ? RETURNING name_lat AS lat")
+    .bind(set.lat ?? null, set.cyr ?? null, set.enabled ?? null, id).first<{ lat: string }>();
+  if (d) await log(c.env, c.get("tg").id, set.enabled === undefined ? "district_edit" : set.enabled ? "district_on" : "district_off", d.lat);
   await placesChanged(c.env);
   return c.json({ ok: true });
 });
+const districtName = async (env: Env, id: number) => (await env.DB.prepare("SELECT name_lat AS n FROM districts WHERE id = ?").bind(id).first<string>("n")) ?? "?";
 admin.post("/stops", async (c) => {
   const b = await body(c.req), n = names(b), d = int(b.district);
   const s = d && await c.env.DB.prepare(`INSERT INTO stops (district_id, name_lat, name_cyr, sort)
     SELECT ?1, ?2, ?3, (SELECT coalesce(max(sort), 0) + 1 FROM stops WHERE district_id = ?1) WHERE EXISTS (SELECT 1 FROM districts WHERE id = ?1)
     RETURNING ${STOP}`).bind(d, n.lat, n.cyr).first<{ id: number }>();
   if (!s) throw new ApiError("bad");
-  await log(c.env, c.get("tg").id, "stop+", `${s.id} ${n.lat}`);
+  await log(c.env, c.get("tg").id, "stop_new", `${await districtName(c.env, d!)}, ${n.lat}`);
   await placesChanged(c.env);
   return c.json(s);
 });
@@ -90,9 +93,9 @@ admin.patch("/stops/:id", async (c) => {
   const set: { lat?: string; cyr?: string; hidden?: number } = "lat" in b ? names(b) : {};
   if (typeof b.hidden === "boolean") set.hidden = b.hidden ? 1 : 0;
   if (!Object.keys(set).length) throw new ApiError("bad");
-  await c.env.DB.prepare("UPDATE stops SET name_lat = coalesce(?, name_lat), name_cyr = coalesce(?, name_cyr), hidden = coalesce(?, hidden) WHERE id = ?")
-    .bind(set.lat ?? null, set.cyr ?? null, set.hidden ?? null, id).run();
-  await log(c.env, c.get("tg").id, "stop", `${id} ${JSON.stringify(set)}`);
+  const s = await c.env.DB.prepare("UPDATE stops SET name_lat = coalesce(?, name_lat), name_cyr = coalesce(?, name_cyr), hidden = coalesce(?, hidden) WHERE id = ? RETURNING name_lat AS lat, district_id AS d")
+    .bind(set.lat ?? null, set.cyr ?? null, set.hidden ?? null, id).first<{ lat: string; d: number }>();
+  if (s) await log(c.env, c.get("tg").id, set.hidden === undefined ? "stop_edit" : set.hidden ? "stop_off" : "stop_on", `${await districtName(c.env, s.d)}, ${s.lat}`);
   await placesChanged(c.env);
   return c.json({ ok: true });
 });
@@ -128,7 +131,9 @@ admin.get("/reports", async (c) => {
 admin.post("/reports/done", async (c) => {
   const b = await body(c.req), post = int(b.post), reporter = int(b.reporter);
   if (!post || !reporter) throw new ApiError("bad");
-  await c.env.DB.prepare("UPDATE reports SET done = 1 WHERE post_id = ? AND reporter_id = ?").bind(post, reporter).run();
+  const r = await c.env.DB.prepare(`UPDATE reports SET done = 1 WHERE post_id = ? AND reporter_id = ? AND done = 0
+    RETURNING reason, (SELECT u.name FROM posts p JOIN users u ON u.id = p.owner_id WHERE p.id = post_id) AS name`).bind(post, reporter).first<{ reason: string; name: string | null }>();
+  if (r) await log(c.env, c.get("tg").id, "report", `${APP[`r_${r.reason}` as AppKey]}, ${r.name ?? "?"}`);
   return c.json({ ok: true });
 });
 
@@ -148,7 +153,7 @@ admin.get("/users", async (c) => {
 admin.post("/users/:id/block", async (c) => {
   const id = num(c.req.param("id")), on = (await body(c.req)).on === true, me = c.get("tg").id;
   if (on && adminIds(c.env).includes(id)) throw new ApiError("forbidden", 403);
-  const u = await c.env.DB.prepare("SELECT phone FROM users WHERE id = ?").bind(id).first<{ phone: string | null }>();
+  const u = await c.env.DB.prepare("SELECT u.phone, u.name, v.plate FROM users u LEFT JOIN vehicles v ON v.user_id = u.id WHERE u.id = ?").bind(id).first<{ phone: string | null; name: string; plate: string | null }>();
   // Blok Telegram ID va telefon raqamiga birga qo'yiladi
   const values = JSON.stringify([`tg:${id}`, ...(u?.phone ? [`ph:${u.phone}`] : [])]);
   if (on) {
@@ -156,7 +161,7 @@ admin.post("/users/:id/block", async (c) => {
     await publish(c.env, await closeAllOf(c.env, id, "blocked"));
     await hub(c.env).kickOut(id);
   } else await c.env.DB.prepare("DELETE FROM blocks WHERE value IN (SELECT value FROM json_each(?))").bind(values).run();
-  await log(c.env, me, on ? "block" : "unblock", String(id));
+  await log(c.env, me, on ? "block" : "unblock", [u?.name || `ID ${id}`, u?.plate && showPlate(u.plate)].filter(Boolean).join(", "));
   return c.json({ ok: true });
 });
 
@@ -176,9 +181,9 @@ admin.patch("/groups/:id", async (c) => {
   if (b.status === "active" || b.status === "off") set.status = b.status;
   if (b.alphabet === "lat" || b.alphabet === "cyr") set.alphabet = b.alphabet;
   if (!Object.keys(set).length) throw new ApiError("bad");
-  await c.env.DB.prepare("UPDATE groups SET status = coalesce(?, status), alphabet = coalesce(?, alphabet) WHERE chat_id = ? AND status <> 'removed'")
-    .bind(set.status ?? null, set.alphabet ?? null, id).run();
-  await log(c.env, c.get("tg").id, "group", `${id} ${JSON.stringify(set)}`);
+  const g = await c.env.DB.prepare("UPDATE groups SET status = coalesce(?, status), alphabet = coalesce(?, alphabet) WHERE chat_id = ? AND status <> 'removed' RETURNING title")
+    .bind(set.status ?? null, set.alphabet ?? null, id).first<{ title: string }>();
+  if (g) await log(c.env, c.get("tg").id, `group_${set.status ?? "edit"}`, g.title);
   return c.json({ ok: true });
 });
 admin.post("/groups/:id/routes", async (c) => {
@@ -189,7 +194,7 @@ admin.post("/groups/:id/routes", async (c) => {
     const add = c.env.DB.prepare("INSERT OR IGNORE INTO group_routes (chat_id, from_district, to_district) VALUES (?, ?, ?)");
     await c.env.DB.batch([add.bind(id, from, to), ...(b.both === true && from !== to ? [add.bind(id, to, from)] : [])]);
   }
-  await log(c.env, c.get("tg").id, "route", `${id} ${from}-${to} ${b.on !== false}`);
+  await log(c.env, c.get("tg").id, b.on === false ? "route_off" : "route_on", `${await districtName(c.env, from)} → ${await districtName(c.env, to)}`);
   return c.json({ ok: true });
 });
 
@@ -205,7 +210,7 @@ admin.put("/settings", async (c) => {
   if (!d || !w || d < 2 || d > 720 || w < 1 || w >= d) throw new ApiError("bad");
   const up = "UPDATE settings SET value = ? WHERE key = ?";
   await c.env.DB.batch([c.env.DB.prepare(up).bind(String(d), "duration"), c.env.DB.prepare(up).bind(String(w), "warn")]);
-  await log(c.env, c.get("tg").id, "settings", `${d}/${w}`);
+  await log(c.env, c.get("tg").id, "settings", `${d} / ${w} min`);
   return c.json({ ok: true });
 });
 admin.get("/log", async (c) => c.json((await c.env.DB.prepare("SELECT id, admin_id AS adminId, action, detail, created_at AS createdAt FROM admin_log ORDER BY id DESC LIMIT 100").all()).results));

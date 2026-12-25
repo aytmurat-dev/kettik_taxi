@@ -1,33 +1,40 @@
 import { useEffect, useReducer } from "preact/hooks";
 import { APP, placeName, priceText, tr, whenText, type AppKey } from "../../shared/texts";
-import type { Boot, ClientMsg, Demand, Me, MyPost, Op, Places, Post, ServerMsg } from "../../shared/types";
+import { dateOf } from "../../shared/time";
+import type { Boot, ClientMsg, Me, MyPost, Op, Places, Post, ServerMsg } from "../../shared/types";
+import { LIMITS } from "../../shared/rules";
 import { app, haptic, startLink, userKey } from "./tg";
 
-export interface Filter { fd: number | null; fs: number | null; td: number | null; ts: number | null; n: number }
-export type Tab = "taxi" | "pass";
-export type Prefill = { kind?: "now" | "sched"; fs?: number; ts?: number; price?: number | null; seats?: number; people?: number; note?: string; hide?: boolean };
-export type View = { name: "list" } | { name: "mine" } | { name: "me" } | { name: "admin" } | { name: "form"; pre: Prefill };
+/** Yo'lning ikki uchi. `door`: manzildan manzilga, bekatlar ahamiyatsiz */
+export interface Ends { fd: number | null; fs: number | null; td: number | null; ts: number | null; door: boolean }
+export interface Filter extends Ends { n: number }
+/** Haydovchi avval bergan yo'llar: formada bir bosishda tanlanadi. Faqat shu telefonda saqlanadi. */
+export interface Way { fs: number; ts: number; door: boolean; price: number | null }
+export type Prefill = { kind?: "now" | "sched"; fs?: number; ts?: number; price?: number | null; people?: number; note?: string; door?: boolean };
+export type View = { name: "list" } | { name: "mine" } | { name: "me" } | { name: "admin" } | { name: "car"; next?: View } | { name: "bye"; p: MyPost } | { name: "form"; pre: Prefill };
 type Phase = "load" | "ready" | "outside" | "offline" | "blocked" | "limit" | "auth";
 
 interface State {
   phase: Phase; me: Me | null; mine: MyPost[]; last: MyPost | null; places: Places | null; admin: boolean; bot: string;
-  duration: number; skew: number; posts: Map<number, Post>; savedAt: number; live: boolean; fresh: boolean; demand: Demand;
-  filter: Filter; tab: Tab; view: View; focus: Post | null; toast: string; pending: { key: string; post: number; d: number }[];
+  duration: number; skew: number; posts: Map<number, Post>; savedAt: number; live: boolean; fresh: boolean;
+  filter: Filter; ways: Way[]; sched: boolean; view: View; focus: Post | "gone" | null; toast: { text: string; bad?: boolean } | null;
+  /** Raqam oynasi umumiy: e'lon ro'yxatdan tushsa ham ochiq turadi */
+  dial: { p: Post; phone: string; view: "call" | "report" | "gone" } | null; pending: { key: string; post: number; d: number }[];
 }
-const EMPTY: Filter = { fd: null, fs: null, td: null, ts: null, n: 1 };
+export const EMPTY: Filter = { fd: null, fs: null, td: null, ts: null, door: false, n: 1 };
 const KEY = `kettik1:${userKey}`;
 export const forget = () => { clearTimeout(saveTimer); localStorage.removeItem(KEY); };
 
 function restore(): Partial<State> {
   try {
     const c = JSON.parse(localStorage.getItem(KEY) ?? "null");
-    return c ? { ...c, posts: new Map((c.posts as Post[]).map((p) => [p.id, p])) } : {};
+    return c ? { ...c, filter: { ...EMPTY, ...c.filter }, posts: new Map((c.posts as Post[]).map((p) => [p.id, p])) } : {};
   } catch { return {}; }
 }
 export const S: State = {
   phase: "load", me: null, mine: [], last: null, places: null, admin: false, bot: "", duration: 90, skew: 0,
-  posts: new Map(), savedAt: 0, live: false, fresh: false, demand: {}, filter: EMPTY, tab: "taxi", view: { name: "list" },
-  focus: null, toast: "", pending: [], ...restore(),
+  posts: new Map(), savedAt: 0, live: false, fresh: false, filter: EMPTY, ways: [], sched: false, view: { name: "list" },
+  focus: null, toast: null, dial: null, pending: [], ...restore(),
 };
 
 const subs = new Set<() => void>();
@@ -38,8 +45,8 @@ export function set(p: Partial<State>) {
   // Oxirgi ko'rilgan ro'yxat telefonda saqlanadi: keyingi safar darhol chiqadi
   clearTimeout(saveTimer);
   saveTimer = window.setTimeout(() => {
-    const { me, mine, last, places, admin, bot, duration, skew, filter, tab, posts, savedAt } = S;
-    try { localStorage.setItem(KEY, JSON.stringify({ me, mine, last, places, admin, bot, duration, skew, filter, tab, savedAt, posts: [...posts.values()].slice(0, 100) })); } catch { /* joy yo'q */ }
+    const { me, mine, last, places, admin, bot, duration, skew, filter, ways, posts, savedAt } = S;
+    try { localStorage.setItem(KEY, JSON.stringify({ me, mine, last, places, admin, bot, duration, skew, filter, ways, savedAt, posts: [...posts.values()].slice(0, 100) })); } catch { /* joy yo'q */ }
   }, 400);
 }
 export function useStore() {
@@ -57,15 +64,17 @@ export const t = (k: AppKey, v?: Record<string, string | number>) => tr(APP[k], 
 export const err = (code: string) => t((`e_${code}` in APP ? `e_${code}` : "e_server") as AppKey);
 export const dName = (id: number) => placeName(S.places?.districts.find((d) => d.id === id), alpha());
 export const sName = (id: number) => placeName(S.places?.stops.find((d) => d.id === id), alpha());
-export const when = (p: Pick<Post, "at" | "kind">) => whenText(p.at, now(), { now: t(p.kind === "pass" ? "now" : "now_long"), today: t("today"), tomorrow: t("tomorrow") });
+export const when = (p: Pick<Post, "at" | "kind">) => whenText(p.at, now(), { now: t("now"), today: t("today"), tomorrow: t("tomorrow") });
 export const price = (n: number | null) => priceText(n, alpha());
 let toastTimer = 0;
-export function toast(s: string) {
-  set({ toast: s });
+export function toast(text: string, bad = false) {
+  set({ toast: { text, bad } });
   clearTimeout(toastTimer);
-  toastTimer = window.setTimeout(() => set({ toast: "" }), 3200);
+  toastTimer = window.setTimeout(() => set({ toast: null }), bad ? 4000 : 2500);
 }
-export const go = (view: View) => { set({ view }); scrollTo(0, 0); };
+/** Haydovchida mashina bo'lmasa, avval mashina so'raladi */
+export const newAd = (pre: Prefill = {}) => go(S.me?.role === "driver" && !S.me.vehicle ? { name: "car", next: { name: "form", pre } } : { name: "form", pre });
+export const go = (view: View) => { set({ view }); scrollTo(0, 0); resub(); };
 
 // ---------- Server ----------
 
@@ -90,7 +99,7 @@ export async function call<T>(method: string, path: string, body?: unknown, trie
   throw new ApiErr(code);
 }
 export async function run<T>(f: () => Promise<T>): Promise<T | undefined> {
-  try { return await f(); } catch (e) { haptic("err"); toast(err(e instanceof ApiErr ? e.code : "server")); if (!(e instanceof ApiErr)) console.error(e); }
+  try { return await f(); } catch (e) { haptic("err"); toast(err(e instanceof ApiErr ? e.code : "server"), true); if (!(e instanceof ApiErr)) console.error(e); }
 }
 
 export async function boot() {
@@ -108,12 +117,25 @@ export async function boot() {
 // ---------- Jonli ulanish ----------
 
 let ws: WebSocket | null = null, wanted = false, fails = 0, retry = 0, ping = 0, pongAt = 0, hideTimer = 0;
-let focusId: number | null = null;
+let focusId: number | null = null, asked = "";
 const send = (m: ClientMsg) => ws?.readyState === 1 && ws.send(JSON.stringify(m));
+const near = (a: number | null, b: number) => a === null || a === b;
+/** Odatda filtr. Haydovchi o'z e'lonini ko'rib turganda, filtr uni qamramasa, e'lon yo'nalishi: "Usı jónelistegi jolawshılar" uchun */
+const route = () => {
+  const f = S.filter, p = S.view.name === "mine" && S.me?.role === "driver" ? ownAd() : undefined;
+  return p && !(near(f.fd, p.fd) && near(f.td, p.td)) ? { fd: p.fd, td: p.td } : { fd: f.fd, td: f.td };
+};
 const subscribe = () => {
-  send({ t: "sub", r: { fd: S.filter.fd, td: S.filter.td }, ...(focusId ? { focus: focusId } : {}) });
+  const r = route(); asked = `${r.fd}-${r.td}`;
+  send({ t: "sub", r, ...(focusId ? { focus: focusId } : {}) });
   focusId = null;
 };
+/** Yo'nalish o'zgargan bo'lsagina qayta so'raydi */
+export function resub() {
+  const r = route();
+  if (asked === `${r.fd}-${r.td}` || !asked) return;
+  set({ fresh: false, posts: new Map() }); subscribe();
+}
 
 export function startLive(refresh = false) {
   wanted = true;
@@ -148,18 +170,28 @@ export function stopLive() {
 }
 export const restartLive = () => { stopLive(); startLive(); };
 
+/** Ro'yxatga hozir qo'shilgan va hozir chiqib ketayotgan e'lonlar: faqat harakat uchun */
+export const arrived = new Set<number>(), leaving = new Set<number>();
+
 function receive(m: ServerMsg) {
   if (m.t === "snap") {
-    set({ posts: new Map(m.posts.map((p) => [p.id, p])), demand: m.demand, live: true, fresh: true, skew: m.now - Math.floor(Date.now() / 1000), savedAt: m.now });
-    if (m.focus !== undefined) { if (m.focus) set({ focus: m.focus }); else toast(t("gone")); }
+    set({ posts: new Map(m.posts.map((p) => [p.id, p])), live: true, fresh: true, skew: m.now - Math.floor(Date.now() / 1000), savedAt: m.now });
+    if (m.focus !== undefined) set({ focus: m.focus ?? "gone" });
   } else if (m.t === "up") {
-    if ((S.posts.get(m.p.id)?.rev ?? 0) > m.p.rev) return;
-    set({ posts: new Map(S.posts).set(m.p.id, m.p), focus: S.focus?.id === m.p.id ? m.p : S.focus });
+    const old = S.posts.get(m.p.id);
+    if ((old?.rev ?? 0) > m.p.rev) return;
+    if (!old) arrived.add(m.p.id);
+    leaving.delete(m.p.id);
+    set({ posts: new Map(S.posts).set(m.p.id, m.p), focus: S.focus !== "gone" && S.focus?.id === m.p.id ? m.p : S.focus });
   } else if (m.t === "del") {
-    const posts = new Map(S.posts); posts.delete(m.id);
-    set({ posts });
-  } else if (m.t === "demand") set({ demand: m.d });
-  else if (m.t === "mine") setMine(m.p);
+    if (!S.posts.has(m.id)) return;
+    leaving.add(m.id); set({}); // karta so'nib bo'lgach olib tashlanadi
+    setTimeout(() => {
+      if (!leaving.delete(m.id)) return;
+      const posts = new Map(S.posts); posts.delete(m.id);
+      set({ posts });
+    }, 220);
+  } else if (m.t === "mine") setMine(m.p);
   else if (m.t === "places") boot().catch(() => {});
   else if (m.t === "blocked") { stopLive(); set({ phase: "blocked" }); }
 }
@@ -172,10 +204,8 @@ document.addEventListener("visibilitychange", () => {
 addEventListener("online", () => { if (wanted && !ws) { fails = 0; startLive(true); } });
 
 export function setFilter(f: Partial<Filter>) {
-  const old = S.filter, next = { ...old, ...f };
-  const moved = old.fd !== next.fd || old.td !== next.td;
-  set({ filter: next, ...(moved ? { fresh: false, posts: new Map() } : {}) });
-  if (moved) subscribe();
+  set({ filter: { ...S.filter, ...f } });
+  resub();
 }
 
 // ---------- Mening e'lonim ----------
@@ -188,23 +218,35 @@ export function setMine(p: MyPost) {
   if (p.status === "closed") return set({ mine: rest, last: cur || !S.last || S.last.id <= p.id ? p : S.last, pending });
   set({ mine: [...rest, p].sort((a, b) => a.id - b.id), pending });
 }
-/** Ekrandagi son: server tasdiqlagani + hali javobi kelmagan bosishlar */
-export const freeOf = (p: MyPost) => Math.min(p.total, Math.max(0, S.pending.filter((x) => x.post === p.id).reduce((n, x) => n + x.d, p.free)));
+/** Ekrandagi son: server tasdiqlagani + hali javobi kelmagan bosishlar. Taksida bo'sh o'rin, yo'lovchida odam soni */
+export const countOf = (p: MyPost) => {
+  const [n, min, max] = p.kind === "pass" ? [p.people, 1, LIMITS.maxSeats] : [p.free, 0, p.total];
+  return Math.min(max, Math.max(min, S.pending.filter((x) => x.post === p.id).reduce((k, x) => k + x.d, n)));
+};
+export const openAds = () => S.mine.filter((p) => p.exp > now());
+/** Ikkita e'lon ochiq bo'lsa, tanlangani; bitta bo'lsa, o'shaning o'zi */
+export const ownAd = (): MyPost | undefined => { const l = openAds(); return l.find((p) => (p.kind === "sched") === S.sched) ?? l[0]; };
+/** Shu yo'lga mos yo'lovchilar: vaqti mos, sig'adigan yoki bir nechta taksi oladigan katta guruh. Bekati ayni bo'lganlar oldinda. */
+export function matching(p: MyPost, free: number): Post[] {
+  const day = p.at === null ? null : dateOf(p.at), exact = (x: Post) => Number(x.door === p.door && (p.door || (x.fs === p.fs && x.ts === p.ts)));
+  return [...S.posts.values()].filter((x) => x.kind === "pass" && x.exp > now() && x.fd === p.fd && x.td === p.td && (x.at === null ? null : dateOf(x.at)) === day && (x.people <= free || x.people > p.total))
+    .sort((a, b) => exact(b) - exact(a) || (a.at ?? 0) - (b.at ?? 0) || b.upd - a.upd);
+}
 
 export async function doOp(p: MyPost, op: Op): Promise<boolean> {
   const key = crypto.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
-  const d = op === "take" ? -1 : op === "free" ? 1 : 0;
-  haptic("tap");
+  const d = op === "take" || op === "part" ? -1 : op === "free" || op === "join" ? 1 : 0;
+  if (d) haptic("tap");
   if (d) set({ pending: [...S.pending, { key, post: p.id, d }] });
   try {
     // Aloqa uzilsa, o'sha kalit bilan qayta yuboriladi: amal ikki marta hisoblanmaydi
     const r = await call<{ result: string; post: MyPost }>("POST", `/posts/${p.id}/op`, { op, key }, 3);
     setMine(r.post);
-    if (r.result === "no") toast(t(op === "extend" ? "e_not_yet" : "e_seats"));
-    if (r.result === "gone") toast(err("gone"));
-    return r.result === "ok" || r.result === "dup";
+    const ok = r.result === "ok" || r.result === "dup";
+    if (!ok) toast(r.result === "no" ? t("e_seats") : err("gone"), true); else if (!d) haptic("ok");
+    return ok;
   } catch (e) {
-    haptic("err"); toast(err(e instanceof ApiErr ? e.code : "server"));
+    haptic("err"); toast(err(e instanceof ApiErr ? e.code : "server"), true);
     return false;
   } finally {
     set({ pending: S.pending.filter((x) => x.key !== key) }); // xato bo'lsa son ortga qaytadi
@@ -212,7 +254,7 @@ export async function doOp(p: MyPost, op: Op): Promise<boolean> {
 }
 
 export const prefill = (p: Post, how: "repeat" | "return"): Prefill => ({
-  fs: how === "return" ? p.ts : p.fs, ts: how === "return" ? p.fs : p.ts, price: p.price, seats: p.total || undefined, people: p.people || undefined, note: p.note, hide: p.hide,
+  fs: how === "return" ? p.ts : p.fs, ts: how === "return" ? p.fs : p.ts, door: p.door, price: p.price, people: p.people || undefined, note: p.note,
 });
 
 /** Bot xabaridagi yoki guruhdagi tugma orqali ochilgan bo'lsa */
@@ -224,6 +266,6 @@ export function followLink() {
   if (!l) return;
   if (l.how === "p") { focusId = l.id; if (ws?.readyState === 1) subscribe(); return; }
   const how = l.how;
-  if (S.last?.id === l.id) return go({ name: "form", pre: prefill(S.last, how) });
-  void run(async () => go({ name: "form", pre: prefill(await call<Post>("GET", `/posts/${l.id}`), how) }));
+  if (S.last?.id === l.id) return newAd(prefill(S.last, how));
+  void run(async () => newAd(prefill(await call<Post>("GET", `/posts/${l.id}`), how)));
 }

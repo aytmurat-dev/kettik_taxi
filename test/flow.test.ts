@@ -4,7 +4,7 @@ import { verifyInitData } from "../worker/auth";
 import { applyOp } from "../worker/posts";
 import { nowSec } from "../worker/env";
 import { DAY, dateOf } from "../shared/time";
-import { ADMIN, admin, api, boot, contact, driver, hook, initData, need, op, passenger, phoneOf, request, stops, taxi, telegram } from "./helpers";
+import { ADMIN, admin, api, boot, contact, driver, hook, initData, live, need, op, passenger, phoneOf, request, stops, taxi, telegram } from "./helpers";
 
 beforeEach(async () => { await admin(); await stops(); });
 
@@ -171,5 +171,47 @@ describe("Faza 3: telefon raqami", () => {
     await driver(1); await passenger(2); const t = (await taxi(1)).data.post;
     await env.DB.batch(Array.from({ length: 30 }, (_, i) => env.DB.prepare("INSERT INTO phone_views VALUES (2, ?, ?)").bind(9000 + i, nowSec())));
     expect(await api(2, "POST", `/posts/${t.id}/phone`)).toMatchObject({ status: 429, data: { e: "rate_phone" } });
+  });
+});
+
+describe("Dizayn 2: manzildan manzilga, odam soni, rang", () => {
+  it("manzildan manzilga e'lon: belgi saqlanadi, bir tuman ichida bo'lmaydi", async () => {
+    await driver(1);
+    expect(((await taxi(1, { toStop: 2, door: true })) as any).data.e).toBe("bad");
+    const { post } = (await taxi(1, { door: true })).data;
+    expect(post).toMatchObject({ door: true, fd: 1, td: 2 });
+    expect((await boot(1)).mine[0].door).toBe(true);
+    await passenger(2); expect((await need(2)).data.post.door).toBe(false);
+  });
+  it("yo'lovchi odam sonini o'zgartiradi: 1 dan kam, 20 dan ko'p bo'lmaydi", async () => {
+    await driver(1); await passenger(2);
+    const t = (await taxi(1)).data.post, p = (await need(2)).data.post;
+    expect((await op(1, t.id, "join")).data.result).toBe("no");
+    expect((await op(2, p.id, "join")).data.post.people).toBe(3);
+    for (const _ of [1, 2]) await op(2, p.id, "part");
+    expect((await op(2, p.id, "part")).data).toMatchObject({ result: "no", post: { people: 1 } });
+    await env.DB.prepare("UPDATE posts SET people = 20 WHERE id = ?").bind(p.id).run();
+    expect((await op(2, p.id, "join")).data.result).toBe("no");
+  });
+  it("son o'zgarsa muddat qaytadan boshlanadi, hech qachon qisqarmaydi", async () => {
+    await driver(1); const { post } = (await taxi(1)).data;
+    const r = await applyOp(env, 1, post.id, "take", "later-key", post.exp - 600);
+    expect(r.row!.expires_at).toBe(post.exp - 600 + 5400);
+    expect((await applyOp(env, 1, post.id, "free", "early-key", nowSec())).row!.expires_at).toBe(r.row!.expires_at);
+  });
+  it("mashinasiz haydovchi ro'yxatni ko'radi, lekin raqam ocholmaydi va e'lon berolmaydi", async () => {
+    await driver(1); await passenger(2); const { post } = (await need(2)).data;
+    await env.DB.prepare("DELETE FROM vehicles WHERE user_id = 1").run();
+    expect((await live(1)).status).toBe(101);
+    expect((await api(1, "POST", `/posts/${post.id}/phone`)).status).toBe(403);
+    expect((await taxi(1)).status).toBe(403);
+    await api(3, "GET", "/boot"); expect((await live(3)).status).toBe(403);
+  });
+  it("admin jurnalida ID emas, nomlar yoziladi", async () => {
+    await driver(5);
+    await api(ADMIN, "PATCH", "/admin/stops/3", { hidden: true });
+    await api(ADMIN, "POST", "/admin/users/5/block", { on: true });
+    const l = (await api(ADMIN, "GET", "/admin/log")).data;
+    expect(l.slice(0, 2).map((x: any) => [x.action, x.detail])).toEqual([["block", "U5, 95 A 005 BC"], ["stop_off", "Kegeyli, Oray"]]);
   });
 });

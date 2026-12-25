@@ -1,6 +1,6 @@
 import { Hono } from "hono";
-import { CAR_TYPES, COLORS, LIMITS, REASONS, clean, int, normPlate } from "../shared/rules";
-import { isRegistered, type Boot, type Places } from "../shared/types";
+import { CAR_TYPES, LIMITS, REASONS, clean, int, normPlate } from "../shared/rules";
+import { isMember, isRegistered, type Boot, type Places } from "../shared/types";
 import { admin } from "./admin";
 import { verifyInitData, type TgUser } from "./auth";
 import { ApiError, adminIds, body, hub, nowSec, type Env } from "./env";
@@ -91,10 +91,10 @@ async function touchPosts(env: Env, uid: number) {
 
 api.put("/vehicle", async (c) => {
   const u = c.get("user"), b = await body(c.req);
-  const type = String(b.type), color = String(b.color), brand = clean(b.brand, 30), seats = int(b.seats) ?? 0;
+  const type = String(b.type), color = clean(b.color, 24), brand = clean(b.brand, 30), seats = int(b.seats) ?? 0;
   const plate = normPlate(String(b.plate ?? ""));
   if (!plate) throw new ApiError("plate");
-  if (!(CAR_TYPES as readonly string[]).includes(type) || !(COLORS as readonly string[]).includes(color) || !brand || seats < 1 || seats > LIMITS.maxSeats) throw new ApiError("bad");
+  if (!(CAR_TYPES as readonly string[]).includes(type) || !color || !brand || seats < 1 || seats > LIMITS.maxSeats) throw new ApiError("bad");
   await c.env.DB.prepare(`INSERT INTO vehicles (user_id, type, brand, color, plate, seats) VALUES (?, ?, ?, ?, ?, ?)
     ON CONFLICT (user_id) DO UPDATE SET type = excluded.type, brand = excluded.brand, color = excluded.color, plate = excluded.plate, seats = excluded.seats`)
     .bind(u.id, type, brand, color, plate, seats).run();
@@ -115,17 +115,18 @@ api.delete("/me", async (c) => {
   return c.json({ ok: true });
 });
 
+api.get("/live", (c) => {
+  if (c.req.header("upgrade") !== "websocket") throw new ApiError("bad");
+  const u = c.get("user");
+  if (!isMember(toMe(u))) throw new ApiError("forbidden", 403);
+  return hub(c.env).fetch(new Request("https://hub/", { headers: { upgrade: "websocket", "x-user": String(u.id), "x-role": u.role! } }));
+});
+
 // Bundan keyingi hamma yo'l: ro'yxatdan to'liq o'tgan. Admin bo'limining o'z tekshiruvi bor.
 api.route("/admin", admin);
 api.use("*", async (c, next) => {
   if (!isRegistered(toMe(c.get("user")))) throw new ApiError("forbidden", 403);
   await next();
-});
-
-api.get("/live", (c) => {
-  if (c.req.header("upgrade") !== "websocket") throw new ApiError("bad");
-  const u = c.get("user");
-  return hub(c.env).fetch(new Request("https://hub/", { headers: { upgrade: "websocket", "x-user": String(u.id), "x-role": u.role! } }));
 });
 
 const postId = (v: string) => { const n = Number(v); if (!Number.isSafeInteger(n) || n < 1) throw new ApiError("bad"); return n; };

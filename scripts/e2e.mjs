@@ -30,7 +30,14 @@ async function phone(id, { dark = false, width = 390, path = "/", tz = "America/
   const btn = (n) => page.getByRole("button", { name: n, exact: true });
   return { page, ctx, url, btn, shot: async (n) => { if (shots) { await sleep(150); await page.screenshot({ path: `${shots}/${n}.png` }); } } };
 }
-const pickPlace = async (p, which, d, stop) => { await p.page.getByRole("button", { name: new RegExp(`^${which}`) }).first().click(); await p.page.getByRole("dialog").getByRole("button", { name: d, exact: true }).click(); await p.page.getByRole("dialog").getByRole("button", { name: stop, exact: true }).click(); };
+const radio = (x, n) => x.getByRole("radio", { name: n, exact: true });
+const pickPlace = async (p, which, d, stop, done = "Tayın") => {
+  await p.page.getByRole("button", { name: new RegExp(`^${which}`) }).click();
+  const box = p.page.getByRole("dialog"); await radio(box, d).click(); await radio(box, stop).click(); await box.getByRole("button", { name: done }).click(); await box.waitFor({ state: "detached" });
+};
+const seats = (p, n) => p.page.getByRole("img", { name: `${n} orın bos` });
+const nav = (p, n) => p.page.getByRole("navigation").getByRole("button", { name: n }).click();
+const share = "Nomerdi jiberiw";
 
 try {
   await s.api(ADMIN, "GET", "/boot");
@@ -41,45 +48,46 @@ try {
 
   log("haydovchi ro'yxatdan o'tadi");
   const d = await phone(11, { name: "Azamat" });
-  await d.btn("Latınsha").waitFor(); await d.shot("01-alifbo"); await d.btn("Latınsha").click();
-  await d.page.getByText("Aydawshı", { exact: true }).waitFor(); await d.shot("02-rol"); await d.page.getByText("Aydawshı", { exact: true }).click();
-  await d.btn("Nomerdi jiberiw").waitFor(); await d.shot("03-telefon"); await d.btn("Nomerdi jiberiw").click();
-  await d.page.locator("select").waitFor(); await d.page.locator("select").selectOption("Cobalt");
-  await d.btn("Aq").click(); await d.page.getByPlaceholder("95 A 123 BC").fill("95 a 123 bc"); await d.shot("04-mashina"); await d.btn("Saqlaw").click();
-  await d.page.getByRole("tab", { name: "Jolawshılar" }).waitFor();
+  await d.page.getByRole("button", { name: /^Latınsha/ }).waitFor(); await d.shot("01-alifbo"); await d.page.getByRole("button", { name: /^Latınsha/ }).click();
+  await d.page.getByRole("button", { name: /^Aydawshı/ }).waitFor(); await d.shot("02-rol"); await d.page.getByRole("button", { name: /^Aydawshı/ }).click();
+  await d.btn(share).waitFor(); await d.shot("03-telefon"); await d.btn(share).click();
+  await d.page.getByLabel("Markası").selectOption("Cobalt"); await d.page.getByRole("button", { name: /^Reńi/ }).click(); await d.shot("04-ranglar"); await d.page.getByRole("radio", { name: /^Summit White/ }).click();
+  await d.page.getByLabel("Region kodı").fill("95"); await d.page.getByLabel("Mámleketlik nomeri").fill("a123bc"); await d.page.getByRole("dialog").waitFor({ state: "detached" }); await d.shot("05-mashina"); await d.btn("Saqlaw").click();
+  await d.page.getByText("Házirshe jolawshı joq").waitFor(); await d.shot("06-bosh-jolawshilar");
 
   log("yo'lovchi ro'yxatdan o'tadi (qorong'i mavzu, kichik ekran)");
   const p = await phone(22, { dark: true, width: 320, name: "Gulnara" });
-  await p.btn("Latınsha").click(); await p.page.getByText("Jolawshı", { exact: true }).click(); await p.btn("Nomerdi jiberiw").click();
-  await p.page.getByText("Házirshe taksi joq").waitFor(); await p.shot("05-bosh-royxat");
+  await p.page.getByRole("button", { name: /^Latınsha/ }).click(); await p.page.getByRole("button", { name: /^Jolawshı/ }).waitFor(); await p.shot("07-rol-320"); await p.page.getByRole("button", { name: /^Jolawshı/ }).click(); await p.btn(share).click();
+  await p.page.getByText("Házirshe taksi joq").waitFor(); await p.shot("08-bosh-royxat");
 
   log("haydovchi e'lon beradi");
-  await d.page.getByRole("button", { name: "Daǵazam" }).click(); await d.btn("Daǵaza beriw").click();
+  await nav(d, "Daǵazam"); await d.shot("09-elon-yoq"); await d.btn("Daǵaza beriw").click();
   await pickPlace(d, "Qay jerden", "Nókis", "Oraylıq bazar"); await pickPlace(d, "Qay jerge", "Kegeyli", "Kegeyli orayı");
-  await d.page.getByRole("radio", { name: "Summa" }).click(); await d.page.getByPlaceholder("Mısalı: 20 000").fill("20000"); await d.shot("06-elon-formasi");
-  await d.btn("Kórip shıǵıw").click(); await d.btn("Daǵazanı shıǵarıw").waitFor(); await d.shot("07-korib-chiqish");
-  await d.btn("Daǵazanı shıǵarıw").click(); await d.btn("+1 Otırdı").or(d.page.getByRole("button", { name: /\+1/ })).first().waitFor(); await d.shot("08-mening-elonim");
+  await d.btn("Daǵazanı shıǵarıw").click(); await d.page.getByText("Bahanı jazıń yamasa").waitFor(); await sleep(400); await d.shot("10-narx-xatosi");
+  await d.page.getByPlaceholder("Mısalı: 20 000").fill("20000"); await d.shot("11-elon-formasi");
+  await d.btn("Daǵazanı shıǵarıw").click(); await d.page.getByRole("button", { name: /^\+1/ }).waitFor(); await sleep(400); await d.shot("12-mening-elonim");
 
   log("yo'lovchida darhol chiqadi");
-  await p.page.getByText("4 orın bos").waitFor({ timeout: 3000 }); await p.shot("09-taksi-kartasi");
-  assert.ok(await p.page.getByText("20 000 sum").isVisible());
+  await seats(p, 4).waitFor({ timeout: 3000 }); await sleep(1700); await p.shot("13-taksi-kartasi");
+  assert.ok(await p.page.getByText("20 000 swm").isVisible());
 
   log("+1 → boshqa telefonda 2 soniya ichida");
-  let t0 = Date.now(); await d.page.getByRole("button", { name: /^\+1/ }).click(); await p.page.getByText("3 orın bos").waitFor({ timeout: 2000 }); console.log(`  ilovadan: ${Date.now() - t0} ms`);
+  let t0 = Date.now(); await d.page.getByRole("button", { name: /^\+1/ }).click(); await seats(p, 3).waitFor({ timeout: 2000 }); console.log(`  ilovadan: ${Date.now() - t0} ms`);
   for (let i = 0; i < 40 && !s.calls.some((c) => c.method === "sendMessage" && c.body.text.includes("🚕") && c.body.chat_id === 11); i++) await sleep(100);
   const id = (await s.api(11, "GET", "/boot")).data.mine[0];
-  t0 = Date.now(); await s.press(11, `take:${id.id}:${id.rev}`); await p.page.getByText("2 orın bos").waitFor({ timeout: 2000 }); console.log(`  bot chatidan: ${Date.now() - t0} ms`);
+  t0 = Date.now(); await s.press(11, `take:${id.id}:${id.rev}`); await seats(p, 2).waitFor({ timeout: 2000 }); console.log(`  bot chatidan: ${Date.now() - t0} ms`);
   await d.page.locator("text=/^2$/").first().waitFor({ timeout: 2000 });
 
-  log("qo'ng'iroq oynasi");
-  await p.btn("Qońıraw etiw").click(); await p.page.getByText("+998 90 000 00 11").waitFor(); assert.equal(await p.page.locator("a[href^='tel:']").getAttribute("href"), "tel:+998900000011"); await p.shot("10-qongiroq");
-  await p.page.getByRole("button", { name: "Jabıw" }).click();
+  log("qo'ng'iroq oynasi: raqam faqat bosilganda keladi");
+  assert.equal(await p.page.getByText("+998 90 000 00 11").count(), 0);
+  await p.page.getByRole("button", { name: /^Qońıraw etiw/ }).click(); await p.page.getByText("+998 90 000 00 11").waitFor(); assert.equal(await p.page.locator("a[href^='tel:']").getAttribute("href"), "tel:+998900000011"); await sleep(300); await p.shot("14-qongiroq");
+  await p.btn("Shaǵım").click(); await radio(p.page, "Nadurıs nomer").click(); await sleep(300); await p.shot("15-shikoyat"); await p.btn("Shaǵım jiberiw").click(); await p.page.getByText("Shaǵım qabıl etildi").waitFor(); await p.page.getByRole("dialog").waitFor({ state: "detached" });
 
   log("to'ldi → ro'yxatdan tushadi, −1 → qaytadi");
   await sleep(300); // ilova 250 ms ichidagi ikkinchi tegishni hisoblamaydi, oldingi +1 dan uzoqlashamiz
   for (let i = 0; i < 2; i++) { await d.page.getByRole("button", { name: /^\+1/ }).click(); await sleep(300); }
-  await d.page.getByText("Toldı", { exact: true }).waitFor(); await d.shot("11-toldi"); await p.page.getByText("Házirshe taksi joq").waitFor({ timeout: 2000 });
-  await d.page.getByRole("button", { name: /^−1/ }).click(); await p.page.getByText("1 orın bos").waitFor({ timeout: 2000 });
+  await d.page.getByText("Toldı", { exact: true }).waitFor(); await d.shot("16-toldi"); await p.page.getByText("Házirshe taksi joq").waitFor({ timeout: 2000 });
+  await d.page.getByRole("button", { name: /^−1/ }).click(); await seats(p, 1).waitFor({ timeout: 2000 });
 
   log("aloqa uzilsa son ortga qaytadi va yozuv chiqadi");
   await d.ctx.setOffline(true); await d.page.getByRole("button", { name: /^\+1/ }).click(); await d.page.getByText("Baylanıs joq. Qayta urınıń.").waitFor({ timeout: 8000 });
@@ -87,37 +95,60 @@ try {
 
   log("qayta ochish: tezlik va so'rovlar soni");
   const p2 = await p.ctx.newPage(); let api = 0;
-  await p2.route("https://telegram.org/**", (r) => setTimeout(() => r.abort(), 3000)); // Telegram skripti sekin ham bo'lsin
-  t0 = Date.now(); await p2.goto(p.url, { waitUntil: "commit" }); await p2.getByText("1 orın bos").waitFor(); const seen = Date.now() - t0; console.log(`  saqlangan ro'yxat: ${seen} ms`); assert.ok(seen < 1000); await p2.close();
+  await p2.route("https://telegram.org/**", (r) => setTimeout(() => r.abort().catch(() => {}), 1500)); // Telegram skripti sekin, keyin umuman kelmaydi
+  t0 = Date.now(); await p2.goto(p.url, { waitUntil: "commit" }); await seats({ page: p2 }, 1).waitFor(); const seen = Date.now() - t0; console.log(`  saqlangan ro'yxat: ${seen} ms`); assert.ok(seen < 1000);
+  await p2.getByText("da saqlanǵan dizim").waitFor(); if (shots) await p2.screenshot({ path: `${shots}/17-aloqa-yoq.png` }); await p2.close();
   p.page.on("request", (r) => { if (r.url().includes("/api/")) api++; }); p.page.on("websocket", () => api++);
-  await p.page.reload(); await p.page.getByText("1 orın bos").waitFor(); await sleep(1500); console.log(`  server so'rovlari: ${api}`); assert.ok(api <= 5);
+  await p.page.reload(); await seats(p, 1).waitFor(); await sleep(1500); console.log(`  server so'rovlari: ${api}`); assert.ok(api <= 5);
 
   log("yo'lovchi e'loni, kirill, haydovchida ko'rinishi");
-  await p.page.getByRole("button", { name: "Profil" }).click(); await p.page.getByRole("radio", { name: "Кириллше" }).click(); await p.page.getByRole("button", { name: "Дағазам" }).click(); await p.btn("Маған такси керек").click();
-  await pickPlace(p, "Қай жерден", "Нөкис", "Автовокзал"); await pickPlace(p, "Қай жерге", "Кегейли", "Кегейли базары");
-  await p.page.getByRole("radio", { name: "Режелестириў" }).click(); await p.page.getByLabel("Саат").selectOption("06"); await p.page.getByLabel("Минут").selectOption("45"); await p.page.getByRole("button", { name: /\+1$/ }).click(); await p.page.getByPlaceholder("Мысалы: жүгим бар").fill("Eki sumka bar"); await p.shot("12-yolovchi-formasi");
-  await p.btn("Көрип шығыў").click(); await p.btn("Дағазаны шығарыў").click(); await p.btn("Такси таптым").waitFor(); await p.shot("13-yolovchi-eloni");
-  await d.page.getByRole("button", { name: "Dizim" }).click(); await d.page.getByRole("tab", { name: "Jolawshılar" }).click(); await d.page.getByText("Erteń 06:45").waitFor({ timeout: 3000 }); await d.shot("14-yolovchilar");
+  await nav(p, "Profil"); await p.page.getByRole("button", { name: /^Álipbe/ }).click(); await p.page.getByRole("button", { name: /^Әлипбе/ }).waitFor(); await p.shot("18-profil-kirill"); await nav(p, "Дағазам"); await p.btn("Маған такси керек").click();
+  await pickPlace(p, "Қай жерден", "Нөкис", "Автовокзал", "Тайын"); await pickPlace(p, "Қай жерге", "Кегейли", "Кегейли базары", "Тайын");
+  await radio(p.page, "Режелестирилген").click(); await p.page.getByLabel("Саат").selectOption("06"); await p.page.getByLabel("Минут").selectOption("45"); await p.page.getByRole("button", { name: /\+1$/ }).click(); await p.page.getByPlaceholder("Мысалы: жүгим бар").fill("Eki sumka bar"); await p.shot("19-yolovchi-formasi");
+  await p.btn("Дағазаны шығарыў").click(); await p.btn("Такси таптым").waitFor(); await sleep(400); await p.shot("20-yolovchi-eloni");
+  await p.page.getByRole("button", { name: /^\+1/ }).click(); await p.page.locator("text=/^3$/").first().waitFor();
+  await nav(d, "Jolawshılar"); await radio(d.page, "Rejelestirilgen (1)").click(); await d.page.getByText("Erteń 06:45").waitFor({ timeout: 3000 }); await d.page.getByRole("img", { name: "3 adam" }).waitFor(); await d.shot("21-yolovchilar");
+
+  log("manzildan manzilga: faqat shu filtrda ko'rinadi");
+  await nav(p, "Дағазам"); await p.btn("Дағазаны жабыў").click(); await sleep(300); await p.shot("22-yopish"); await p.btn("Аўа, жабыў").click(); await p.btn("Маған такси керек").waitFor();
+  assert.equal((await s.api(22, "POST", "/posts", { kind: "pass", fromStop: 1, toStop: 3, door: true, people: 2, price: null, note: "", seats: 0, date: null, time: null })).status, 200);
+  await radio(d.page, "Házir (1)").click(); await d.page.getByText("Mánzilge", { exact: true }).waitFor(); await d.btn("Filtr").click(); await d.page.getByRole("dialog").getByRole("button", { name: /^Qay jerden/ }).click(); await radio(d.page, "Nókis").click();
+  await d.page.getByRole("radio", { name: /^Mánzilden mánzilge/ }).click(); await sleep(300); await d.shot("23-filtr-joy"); await d.btn("Tayın").click(); await d.shot("24-filtr"); await d.btn("Kórsetiw: 2 adam").click(); await d.page.getByText("Nókis → Qálegen jer").waitFor();
 
   log("jo'nadi, qaytaman");
-  await d.page.getByRole("button", { name: "Daǵazam" }).click(); await d.btn("Kettim").click(); await d.btn("Qaytaman").waitFor(); await d.shot("15-jonadi"); await d.btn("Qaytaman").click();
-  await d.page.getByRole("button", { name: /^Qay jerden.*Kegeyli orayı/ }).waitFor();
+  await nav(d, "Daǵazam"); await d.page.getByText("Usı jónelistegi jolawshılar").waitFor(); await d.btn("Kettim").click(); await d.page.getByText("Aq jol!").waitFor(); await sleep(1500); await d.shot("25-jonadi"); await d.btn("Qaytıwǵa daǵaza beriw").click();
+  await d.page.getByRole("button", { name: /^Qay jerden.*Kegeyli orayı/ }).waitFor(); await d.btn("Artqa").click(); await d.btn("Qaytaman").waitFor(); await d.shot("26-songgi-elon");
 
   log("bot havolasi e'lonni ochadi");
   const me = (await s.api(22, "GET", "/boot")).data.mine[0];
-  const l = await phone(11, { path: `/?go=p-${me.id}` }); await l.page.getByRole("dialog").getByText("Eki sumka bar").waitFor(); await l.shot("16-havola");
+  const l = await phone(11, { path: `/?go=p-${me.id}` }); await l.page.getByRole("dialog").getByRole("img", { name: "2 adam" }).waitFor(); await l.shot("27-havola");
   const l2 = await phone(11, { path: `/?go=repeat-${id.id}` }); await l2.page.getByRole("button", { name: /^Qay jerden.*Oraylıq bazar/ }).waitFor();
 
+  log("profil: rol almashadi, mashina o'zgaradi");
+  await nav(d, "Profil"); await d.shot("28-profil"); await d.btn("Mashinanı ózgertiw").click(); assert.equal(await d.page.getByLabel("Mámleketlik nomeri").inputValue(), "A 123 BC"); await radio(d.page, "Mámleketlik").click(); await d.page.getByLabel("Mámleketlik nomeri").fill("456xyz"); await d.btn("Saqlaw").click(); await d.page.getByRole("img", { name: /95 456 XYZ/ }).waitFor();
+  await d.btn("Telefon nomerin ózgertiw").click(); await sleep(300); await d.shot("29-telefon-oynasi"); await d.btn(share).click(); await d.page.getByText("Nomer jańalandı").waitFor({ timeout: 9000 }); await d.page.getByRole("dialog").waitFor({ state: "detached" });
+  await radio(d.page, "Jolawshı").click(); await d.page.getByRole("navigation").getByRole("button", { name: "Taksiler" }).waitFor();
+  await nav(p, "Профил"); await radio(p.page, "Айдаўшы").click(); await p.btn("Аўа, алмастырыў").click(); await p.page.getByText("Машинаңызды қосың").waitFor(); await p.shot("30-mashinasiz");
+
   log("admin bo'limi");
-  await s.api(ADMIN, "PATCH", "/me", { alphabet: "lat", role: "passenger" }); await s.contact(ADMIN);
-  const a = await phone(ADMIN); await a.page.getByRole("button", { name: "Profil" }).click(); await a.shot("17-profil"); await a.btn("Admin bólimi").click(); await a.page.getByText("Búgingi daǵazalar").waitFor(); await a.shot("18-admin");
-  await a.page.getByRole("tab", { name: "Orınlar" }).click(); await a.page.getByRole("button", { name: /^Nókis \/ Нөкис/ }).click(); await a.shot("19-orinlar");
-  await a.page.getByRole("button", { name: "Bándirgi qosıw" }).click(); await a.page.getByLabel("Latınsha").fill("Aeroport"); assert.equal(await a.page.getByLabel("Kirillshe").inputValue(), "Аеропорт"); await a.btn("Saqlaw").click(); await a.page.getByText("Aeroport / Аеропорт").waitFor();
-  await p.page.getByRole("button", { name: "Дизим" }).click(); await p.page.getByRole("button", { name: /^Қай жерден/ }).click(); await p.page.getByRole("dialog").getByRole("button", { name: "Нөкис", exact: true }).click(); await p.page.getByText("Аеропорт").waitFor({ timeout: 3000 }); await p.shot("20-filtr");
-  for (const k of ["Daǵazalar", "Shaǵımlar", "Paydalanıwshılar", "Toparlar", "Sazlawlar", "Jurnal"]) { await a.page.getByRole("tab", { name: k }).click(); await sleep(200); }
+  await s.api(ADMIN, "PATCH", "/me", { alphabet: "lat", role: "passenger", botOk: true }); await s.contact(ADMIN);
+  const a = await phone(ADMIN), back = () => a.btn("Artqa").click(), open = async (k) => { await a.page.getByRole("button", { name: new RegExp(`^${k}`) }).click(); await a.page.getByRole("heading", { name: k, level: 1 }).waitFor(); await sleep(400); };
+  await nav(a, "Profil"); await a.btn("Admin bólimi").click(); await a.page.getByText("Búgingi daǵazalar").waitFor(); await sleep(400); await a.shot("31-admin");
+  await open("Rayonlar"); await a.page.getByRole("button", { name: /^Nókis Oraylıq/ }).click(); await a.shot("32-rayonlar");
+  await a.btn("Bándirgi qosıw").click(); await a.page.getByLabel("Latınsha").fill("Aeroport"); assert.equal(await a.page.getByLabel("Kirillshe").inputValue(), "Аеропорт"); await a.btn("Saqlaw").click(); await a.page.getByText("Аеропорт").waitFor(); await a.page.getByRole("dialog").waitFor({ state: "detached" }); await back();
+  await nav(p, "Жолаўшылар"); await p.btn("Филтр").click(); await p.page.getByRole("dialog").getByRole("button", { name: /^Қай жерден/ }).click(); await radio(p.page, "Нөкис").click(); await radio(p.page, "Аеропорт").waitFor({ timeout: 3000 }); await sleep(300); await p.shot("33-filtr-kirill");
+  await open("Shaǵımlar"); await a.page.getByText("Nadurıs nomer").waitFor(); await a.shot("34-shikoyatlar"); await a.btn("Kórildi").click(); await a.page.getByText("Jańa shaǵım joq").waitFor(); await back();
+  await open("Paydalanıwshılar"); await a.page.getByRole("searchbox").fill("0000022"); await a.btn("Bloklaw").click(); await sleep(300); await a.shot("35-bloklash"); await a.btn("Awa, bloklaw").click(); await a.page.getByText("Bloklanǵan", { exact: true }).waitFor(); await p.page.getByText("Аккаунт блокланған").waitFor({ timeout: 3000 }); await p.shot("36-bloklangan");
+  await a.btn("Bloktan shıǵarıw").click(); await a.btn("Bloklaw").waitFor(); await back();
+  await open("Sazlawlar"); await a.page.getByRole("button", { name: /jabılıwı −10/ }).click(); await a.btn("Saqlaw").click(); await a.page.getByText("Saqlandı").waitFor(); await a.shot("37-sozlamalar"); assert.equal((await s.api(ADMIN, "GET", "/admin/settings")).data.duration, 80); await back();
+  await open("Jurnal"); await a.page.getByText("Sazlaw ózgerdi").waitFor(); await a.shot("38-jurnal"); await back();
+  for (const k of ["Daǵazalar", "Toparlar"]) { await open(k); await a.shot(`39-${k}`); await back(); }
+
+  log("akkauntni o'chirish boshiga qaytaradi");
+  await d.btn("Akkauntti óshiriw").click(); await d.btn("Awa, óshiriw").click(); await d.page.getByRole("button", { name: /^Latınsha/ }).waitFor();
 
   log("gorizontal siljish yo'q");
-  for (const [n, x] of Object.entries({ d, p, a })) assert.ok(await x.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), n);
+  for (const [n, x] of Object.entries({ d, p, a, l, l2 })) assert.ok(await x.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), n);
   assert.deepEqual(errors.filter((e) => !/ERR_INTERNET_DISCONNECTED|WebSocket/.test(e)), []);
   console.log("\nHammasi o'tdi");
 } catch (e) {

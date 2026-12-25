@@ -59,6 +59,7 @@ export const posts = sqliteTable("posts", {
   people: integer("people").notNull().default(0),
   note: text("note").notNull().default(""),
   hidePhone: integer("hide_phone").notNull().default(0),
+  door: integer("door").notNull().default(0),
   // "To'ldi" saqlanmaydi: seats_free = 0 dan hisoblanadi. Aks holda har +1 da uchta indeks qayta yoziladi.
   status: text("status", { enum: ["active", "closed"] }).notNull().default("active"),
   closeReason: text("close_reason"),

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { normPlate, showPhone, showPlate, showSum } from "../shared/rules";
-import { ADMIN, APP, BOT, tr, whenText } from "../shared/texts";
+import { fitPlate, normPlate, showPhone, showPlate, showSum } from "../shared/rules";
+import { ADMIN, APP, BOT, colorText, tr, whenText } from "../shared/texts";
 import { dateOf, timeOf, toTs } from "../shared/time";
 import { toCyr } from "../shared/translit";
 
@@ -30,6 +30,12 @@ describe("qoidalar", () => {
     for (const x of ["A123BC", "95A12BC", "95 A 123 B", ""]) expect(normPlate(x)).toBeNull();
     expect([showPlate("95A123BC"), showPlate("95123ABC")]).toEqual(["95 A 123 BC", "95 123 ABC"]);
   });
+  it("raqam yozilayotganda shaklga tushadi", () => {
+    expect([fitPlate("a482kb", false), fitPlate("а 482", false), fitPlate("482", false), fitPlate("a", false)]).toEqual(["A 482 KB", "A 482", "", "A"]);
+    expect([fitPlate("123abc9", true), fitPlate("a12", true)]).toEqual(["123 ABC", "12"]);
+  });
+  it("zavod rangi oddiy nomga aylanadi, o'zi yozgani o'zgarmaydi", () =>
+    expect([colorText("Summit White", "cyr"), colorText("red", "lat"), colorText("Kók-jasıl", "cyr")]).toEqual(["Ақ", "Qızıl", "Kók-jasıl"]));
   it("summa va telefon", () => {
     expect(showSum(1250000)).toBe("1 250 000");
     expect(showPhone("+998901234567")).toBe("+998 90 123 45 67");

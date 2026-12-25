@@ -88,9 +88,9 @@ D1 bepul tarifda [kuniga 5 million qator o’qish va 100 000 qator yozish](https
 | Amal | Kunlik soni | Bittasiga qator | Jami |
 | --- | --- | --- | --- |
 | Yangi e’lon | 500 | 15 | 7 500 |
-| +1, −1, yopish, uzaytirish | 2 000 | 5 | 10 000 |
+| +1, −1, yopish, uzaytirish | 2 000 | 7 | 14 000 |
 | Bot xabari | 5 000 | 4 | 20 000 |
-| Jami |  |  | 37 500 |
+| Jami |  |  | 41 500 |
 
 **Tejash qoidalari:**
 

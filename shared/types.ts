@@ -2,7 +2,7 @@ export type Alphabet = "lat" | "cyr";
 export type Role = "passenger" | "driver";
 export type PostKind = "now" | "sched" | "pass";
 export type PostStatus = "active" | "full" | "closed";
-export type Op = "take" | "free" | "fill" | "extend" | "depart" | "found" | "close";
+export type Op = "take" | "free" | "join" | "part" | "fill" | "extend" | "depart" | "found" | "close";
 
 export interface Car { type: string; brand: string; color: string; plate: string }
 export interface Vehicle extends Car { seats: number }
@@ -13,7 +13,7 @@ export interface Post {
   fd: number; fs: number; td: number; ts: number;
   price: number | null; at: number | null;
   free: number; total: number; people: number;
-  note: string; hide: boolean;
+  note: string; hide: boolean; door: boolean;
   exp: number; upd: number; rev: number;
   car: Car | null;
 }
@@ -48,5 +48,6 @@ export type ServerMsg =
   | { t: "places" }
   | { t: "blocked" };
 
-export const isRegistered = (m: Pick<Me, "alphabet" | "role" | "phone" | "vehicle">) =>
-  !!(m.alphabet && m.phone && m.role && (m.role === "passenger" || m.vehicle));
+/** Ro'yxatni ko'ra oladi. E'lon berish va raqam ochish uchun haydovchiga mashina ham kerak (isRegistered) */
+export const isMember = (m: Pick<Me, "alphabet" | "role" | "phone">) => !!(m.alphabet && m.phone && m.role);
+export const isRegistered = (m: Pick<Me, "alphabet" | "role" | "phone" | "vehicle">) => isMember(m) && !!(m.role === "passenger" || m.vehicle);

@@ -1,49 +1,115 @@
 @import "tailwindcss" source("../src");
 
-@theme {
-  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+/* inline: rang o'zgaruvchisi element turgan joyda hisoblanadi, .on-taxi shunga tayanadi */
+@theme inline {
+  --font-sans: system-ui, -apple-system, Roboto, "Segoe UI", sans-serif;
+  /* Dizaynda hamma matnning qator balandligi bir xil */
+  --text-sm--line-height: 1.3;
+  --text-base--line-height: 1.3;
+  --text-lg--line-height: 1.3;
+  --text-xl--line-height: 1.3;
+  --text-2xl--line-height: 1.3;
   --color-bg: var(--bg);
   --color-card: var(--card);
   --color-ink: var(--ink);
   --color-dim: var(--dim);
   --color-line: var(--line);
-  --color-link: var(--link);
+  --color-track: var(--track);
+  --color-sel: var(--sel);
+  --color-main: var(--main);
+  --color-onmain: var(--onmain);
+  --color-accent: var(--accent);
+  --color-on: var(--on);
+  --color-onon: var(--onon);
+  --color-head: var(--head);
+  --color-taken: var(--taken);
   --color-danger: var(--danger);
   --color-ok: var(--ok);
-  --color-taxi: #ffc62b;
-  --color-tar: #1d1a12;
+  /* Ikki mavzuda ham o'zgarmaydigan ranglar */
+  --color-taxi: #ffc61a;
+  --color-navy: #14213d;
+  --color-free: #ff4b2b;
+  --color-red: #b3261e;
+  --color-edge: #7c879f;
 }
-/* Ranglar Telegram mavzusidan olinadi; taksi sarig'i ilovaning o'z rangi */
 :root {
   color-scheme: light;
-  --bg: var(--tg-theme-secondary-bg-color, #f0efeb);
-  --card: var(--tg-theme-section-bg-color, var(--tg-theme-bg-color, #ffffff));
-  --ink: var(--tg-theme-text-color, #1c1b18);
-  --dim: color-mix(in srgb, var(--ink) 64%, var(--card));
-  --line: color-mix(in srgb, var(--ink) 13%, transparent);
-  --link: var(--tg-theme-link-color, #1f6fd0);
-  --danger: #c5281c;
-  --ok: #1c7a43;
+  --bg: #f1f3f8; --card: #fff; --ink: #14213d; --dim: #4f5b76; --line: #dde2ec; --track: #dfe4ee; --sel: #fff;
+  --main: #14213d; --onmain: #fff; --accent: #ffc61a; --on: #14213d; --onon: #fff;
+  --head: #ffc61a; --taken: #14213d; --danger: #b3261e; --ok: #1f7a45;
 }
 :root[data-dark] {
   color-scheme: dark;
-  --bg: var(--tg-theme-secondary-bg-color, #131210);
-  --card: var(--tg-theme-section-bg-color, var(--tg-theme-bg-color, #201f1b));
-  --ink: var(--tg-theme-text-color, #f4f2ea);
-  --link: var(--tg-theme-link-color, #7cb8ff);
-  --danger: #ff8478;
-  --ok: #63cf8d;
+  --bg: #0b1222; --card: #17233f; --ink: #f3f5fa; --dim: #a9b4cc; --line: #2a3859; --track: #101a31; --sel: #2c3b60;
+  --main: #ffc61a; --onmain: #14213d; --accent: #14213d; --on: #ffc61a; --onon: #14213d;
+  --head: #17233f; --taken: #43547f; --danger: #ff9a8f; --ok: #2f9a5b;
 }
+/* Sariq karta yorug' mavzudagi ranglarda qoladi (masalan, mashina kartasi) */
+.on-taxi { --ink: #14213d; --main: #14213d; --onmain: #fff; --accent: #ffc61a; color: #14213d; background: #ffc61a; }
+
 @layer base {
   html { -webkit-text-size-adjust: 100%; }
-  body { margin: 0; background: var(--bg); color: var(--ink); overscroll-behavior-y: none; -webkit-tap-highlight-color: transparent; }
+  body { margin: 0; background: var(--bg); color: var(--ink); line-height: 1.3; overscroll-behavior-y: none; -webkit-tap-highlight-color: transparent; }
   button, input, select, textarea { font: inherit; color: inherit; }
-  button { cursor: pointer; touch-action: manipulation; }
-  :focus-visible { outline: 3px solid var(--link); outline-offset: 2px; }
-  input, select, textarea { font-size: max(16px, 1rem); } /* iPhone'da maydonga bosilganda ekran kattalashmaydi */
+  button, select { cursor: pointer; touch-action: manipulation; }
+  button:not([role="radio"], [role="tab"], [role="switch"], [role="checkbox"]), .press { transition: transform .1s ease-out; }
+  button:active:not(:disabled, [role="radio"], [role="tab"], [role="switch"], [role="checkbox"]), .press:active { transform: scale(.97); }
+  button:disabled { cursor: default; }
+  select { appearance: none; }
+  input::placeholder { color: var(--dim); opacity: 1; }
+  :focus-visible { outline: 3px solid #2f7de1; outline-offset: 2px; }
 }
 @utility field {
-  width: 100%; min-height: 3rem; padding: .625rem .875rem; border-radius: .75rem; border: 1px solid var(--line); background: var(--card);
+  width: 100%; min-height: 56px; padding: 0 16px; border-radius: 16px; background: var(--card); font-size: 18px; font-weight: 700;
 }
-@utility safe-b { padding-bottom: max(.5rem, env(safe-area-inset-bottom), var(--tg-safe-area-inset-bottom, 0px)); }
+@utility safe-b { padding-bottom: max(14px, env(safe-area-inset-bottom), var(--tg-safe-area-inset-bottom, 0px)); }
 @utility nums { font-variant-numeric: tabular-nums; }
+@utility no-bar { scrollbar-width: none; &::-webkit-scrollbar { display: none; } }
+
+/* ---------- Harakat ---------- */
+@keyframes sheet { from { transform: translateY(100%); } }
+@keyframes fade { from { opacity: 0; } }
+@keyframes pop { from { transform: scale(.3); opacity: 0; } 70% { transform: scale(1.12); } }
+/* Ikki nomli bir xil harakat: son har o'zgarganda qaytadan boshlanishi uchun */
+@keyframes bump0 { from { transform: scale(1.25); } }
+@keyframes bump1 { from { transform: scale(1.25); } }
+@keyframes new { from { transform: translateY(-40px); opacity: 0; box-shadow: 0 0 0 3px #ffc61a; } 20% { transform: none; opacity: 1; } 60% { box-shadow: 0 0 0 3px #ffc61a; } }
+@keyframes gone { to { transform: scale(.92); opacity: 0; } }
+@keyframes toast { from { transform: translateY(24px); opacity: 0; } }
+@keyframes shake { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
+@keyframes leave { 0%, 20% { transform: none; } 30% { transform: translate(-12px, 12px); } 52% { transform: translate(420px, -460px); } 52.1% { transform: translate(-420px, 460px); } 80% { transform: translate(8px, -8px); } 88%, to { transform: none; } }
+@keyframes shim { from { background-position: 120% 0; } to { background-position: -100% 0; } }
+@keyframes blink { 0%, 100% { opacity: .2; } 50% { opacity: 1; } }
+@keyframes arm { 0%, 34% { transform: translate(-160px, 160px); opacity: 0; } 52%, to { transform: none; opacity: 1; } }
+@keyframes s0 { 0% { transform: scale(0); } 10%, to { transform: none; } }
+@keyframes s1 { 0%, 8% { transform: scale(0); } 18%, to { transform: none; } }
+@keyframes s2 { 0%, 16% { transform: scale(0); } 26%, to { transform: none; } }
+@keyframes s3 { 0%, 24% { transform: scale(0); } 34% { transform: scale(1.12); } 40%, to { transform: none; } }
+
+.a-sheet { animation: sheet .28s cubic-bezier(.2, .8, .2, 1); transition: transform .18s ease-in; }
+.a-scrim { animation: fade .2s; transition: opacity .18s; }
+.a-out { opacity: 0; }
+.a-out > .a-sheet { transform: translateY(100%); }
+.a-pop { animation: pop .26s ease-out; }
+.a-bump0 { animation: bump0 .28s ease-out; }
+.a-bump1 { animation: bump1 .28s ease-out; }
+.a-new { animation: new 1.6s ease-out; }
+.a-gone { animation: gone .22s ease-in forwards; }
+.a-toast { animation: toast .26s ease-out; }
+.a-shake { animation: shake .32s linear; }
+.a-leave { animation: leave 1.4s ease-in-out; }
+.a-late { animation: fade .1s .3s both; }
+.sk { background: linear-gradient(100deg, var(--track) 35%, var(--bg) 50%, var(--track) 65%) 0 0 / 220% 100%; animation: shim 1.3s linear infinite; }
+.load rect { opacity: .2; animation: blink 1.2s infinite; }
+.load rect:nth-child(2) { animation-delay: .3s; }
+.load rect:nth-child(3) { animation-delay: .6s; }
+.load rect:nth-child(4) { animation-delay: .9s; }
+.logo-in rect { transform-box: fill-box; transform-origin: center; animation: s0 2.8s ease-out infinite; }
+.logo-in rect:nth-child(1) { animation-name: s3; }
+.logo-in rect:nth-child(2) { animation-name: s2; }
+.logo-in rect:nth-child(3) { animation-name: s1; }
+.logo-in path { animation: arm 2.8s cubic-bezier(.2, .8, .2, 1) infinite; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+  .load rect { opacity: 1; }
+}

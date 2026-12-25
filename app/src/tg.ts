@@ -26,12 +26,11 @@ export const userKey = (() => {
   try { return String(JSON.parse(new URLSearchParams(hash.get("tgWebAppData") ?? saved().tgWebAppData ?? "").get("user") ?? "{}").id ?? 0); } catch { return "0"; }
 })();
 
-/** Telegram skripti yuklanguncha mavzu ranglarini manzildan olamiz: ekran miltillamaydi */
+/** Yorug' yoki qorong'i mavzu Telegram'niki. Skript yuklanguncha uni manzildan bilib olamiz: ekran miltillamaydi */
 export function earlyTheme() {
   let dark = matchMedia("(prefers-color-scheme: dark)").matches;
   try {
     const t = JSON.parse(hash.get("tgWebAppThemeParams") ?? saved().tgWebAppThemeParams ?? "{}") as Record<string, string>;
-    for (const [k, v] of Object.entries(t)) if (/^#[0-9a-f]{6}$/i.test(v)) document.documentElement.style.setProperty(`--tg-theme-${k.replace(/_/g, "-")}`, v);
     const bg = t.bg_color && /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(t.bg_color);
     if (bg) dark = parseInt(bg[1], 16) * 0.3 + parseInt(bg[2], 16) * 0.6 + parseInt(bg[3], 16) * 0.1 < 128;
   } catch { /* odatiy ranglar */ }
@@ -60,7 +59,7 @@ export function loadTelegram(): Promise<boolean> {
 
 export const haptic = (k: "tap" | "ok" | "err") => {
   if (!app?.isVersionAtLeast("6.1")) return;
-  if (k === "tap") app.HapticFeedback.impactOccurred("medium"); else app.HapticFeedback.notificationOccurred(k === "ok" ? "success" : "error");
+  if (k === "tap") app.HapticFeedback.impactOccurred("light"); else app.HapticFeedback.notificationOccurred(k === "ok" ? "success" : "error");
 };
 export const ask = (text: string) => new Promise<boolean>((r) => {
   if (app?.isVersionAtLeast("6.2")) app.showConfirm(text, r); else r(confirm(text));
