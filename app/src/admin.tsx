@@ -27,10 +27,10 @@ const low = "min-h-[52px]! text-base!";
 const GLYPH = {
   users: "M9 12a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7ZM2.500 20c.5-3.500 3-5 6.500-5s6 1.500 6.500 5M16 5.300a3.500 3.500 0 0 1 0 6.400M18 15.500c2 .7 3.200 2.200 3.500 4.500",
   places: "M12 21c4.500-4.600 7-8 7-11a7 7 0 1 0-14 0c0 3 2.500 6.400 7 11ZM12 12.300a2.300 2.300 0 1 0 0-4.600 2.300 2.300 0 0 0 0 4.600Z", settings: "M4 7h9M17 7h3M4 17h3M11 17h9M15 9.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5ZM9 19.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5Z",
-  log: "M6 3h12v18H6zM9 8h6M9 12h6M9 16h3", reports: "M6 21V4h11l-2 4 2 4H6", posts: "M4 6h16M4 12h16M4 18h10", find: "M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14ZM16.200 16.200 21 21",
+  log: "M6 3h12v18H6zM9 8h6M9 12h6M9 16h3", reports: "M6 21V4h11l-2 4 2 4H6", posts: "M4 6h16M4 12h16M4 18h10", blocks: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM5.700 5.700l12.600 12.600", find: "M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14ZM16.200 16.200 21 21",
 };
 const Glyph = ({ n }: { n: keyof typeof GLYPH }) => <svg viewBox="0 0 24 24" class="size-6 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={GLYPH[n]} /></svg>;
-const MENU = ["reports", "posts", "users", "places", "settings", "log"] as const;
+const MENU = ["reports", "posts", "users", "blocks", "places", "settings", "log"] as const;
 type Tab = (typeof MENU)[number];
 interface Stats { today: number; filled: number; drivers: number; users: number; reports: number; bot: number; pct: number; usage: ({ at: number } & Record<string, number>) | null; free: Record<string, number> }
 
@@ -150,7 +150,7 @@ function UsersView() {
   useEffect(() => {
     if (!ok) return setL(null);
     let live = true;
-    const i = setTimeout(async () => { const r = await run(() => call<U[]>("GET", `/admin/users?q=${encodeURIComponent(q)}`)); if (r && live) setL(r); }, 400);
+    const i = setTimeout(async () => { const r = await run(() => call<U[]>("POST", "/admin/users/find", { q })); if (r && live) setL(r); }, 400);
     return () => { live = false; clearTimeout(i); };
   }, [q, n]);
   return <>
@@ -161,6 +161,15 @@ function UsersView() {
       <BlockBtn id={u.id} name={u.name} blocked={u.blocked} after={() => setN(n + 1)} />
     </Card>)}</Rows>}
   </>;
+}
+
+/** Raqam va Telegram ID alohida yozuvlar: SIM yangi egasiga o'tsa, faqat raqam yechiladi */
+function BlocksView() {
+  const [l, load] = useLoad<{ value: string; at: number; name: string }[]>("/blocks");
+  return <Rows list={l}>{l?.map((b) => <Card key={b.value}>
+    <div class="flex items-baseline justify-between gap-2.5"><div class="min-w-0"><div class="nums text-lg font-black leading-[1.2]">{b.value.startsWith("ph:") ? showPhone(b.value.slice(3)) : `ID ${b.value.slice(3)}`}</div>{b.name && <div class="wrap-break-word">{b.name}</div>}</div><span class="nums text-[15px] text-dim">{stamp(b.at)}</span></div>
+    <Btn kind="plain" class={low} onClick={async () => { if (await run(() => call("POST", "/admin/blocks/remove", { value: b.value }))) { toast(a("a_unblock_ok")); await load(); } }}>{a("a_unblock")}</Btn>
+  </Card>)}</Rows>;
 }
 
 // ---------- Sozlamalar, jurnal ----------
@@ -190,7 +199,7 @@ function LogView() {
   })}</Rows>;
 }
 
-const VIEWS: Record<Tab, () => preact.JSX.Element> = { places: PlacesView, posts: PostsView, reports: ReportsView, users: UsersView, settings: SettingsView, log: LogView };
+const VIEWS: Record<Tab, () => preact.JSX.Element> = { places: PlacesView, posts: PostsView, reports: ReportsView, users: UsersView, blocks: BlocksView, settings: SettingsView, log: LogView };
 export function Admin() {
   const [tab, setTab] = useState<Tab | null>(null), V = tab && VIEWS[tab];
   const open = (k: Tab | null) => { setTab(k); scrollTo(0, 0); };

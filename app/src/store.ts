@@ -247,8 +247,10 @@ export function matching(p: MyPost, free: number): Post[] {
     .sort((a, b) => exact(b) - exact(a) || (a.at ?? 0) - (b.at ?? 0) || b.upd - a.upd);
 }
 
+/** So'rov kaliti: bir xil kalit bilan qayta yuborilgan so'rov ikki marta bajarilmaydi */
+export const newKey = () => crypto.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
 export async function doOp(p: MyPost, op: Op): Promise<boolean> {
-  const key = crypto.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
+  const key = newKey();
   const d = op === "take" || op === "part" ? -1 : op === "free" || op === "join" ? 1 : 0;
   if (d) haptic("tap");
   if (d) set({ pending: [...S.pending, { key, post: p.id, d }] });

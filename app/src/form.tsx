@@ -1,8 +1,8 @@
-import { useState } from "preact/hooks";
+import { useRef, useState } from "preact/hooks";
 import { LIMITS, showSum } from "../../shared/rules";
 import { DAY, dateOf, toTs } from "../../shared/time";
 import type { MyPost } from "../../shared/types";
-import { S, call, dName, err, fail, go, now, price as money, run, sName, set, setMine, t, toast, type Ends, type Prefill, type Way } from "./store";
+import { S, call, dName, err, fail, go, newKey, now, price as money, run, sName, set, setMine, t, toast, type Ends, type Prefill, type Way } from "./store";
 import { haptic } from "./tg";
 import { Btn, Check, Choice, EndsBox, Head, Icon, Page, Pick, PlaceGrid, Sheet, Stepper, swapped } from "./ui";
 
@@ -38,6 +38,7 @@ export function Form({ pre }: { pre: Prefill }) {
   const [n, setN] = useState(Math.min(LIMITS.maxSeats, pre.people ?? 1)), [note, setNote] = useState(pre.note ?? "");
   const [deal, setDeal] = useState(start.price === null), [sum, setSum] = useState(start.price ? String(start.price) : ""), [bad, setBad] = useState(false);
   const [side, setSide] = useState<"from" | "to" | null>(null), [opened, setOpened] = useState(v), [busy, setBusy] = useState(false);
+  const sent = useRef({ ad: "", key: "" }); // javob kelmay, tugma qayta bosilsa, o'sha e'lon o'sha kalit bilan ketadi
   const leave = () => go({ name: S.mine.length || S.last ? "mine" : "list" });
 
   const same = (w: Way, x: Ends) => { const a = distOf(w.fs), b = distOf(w.ts); return (a === x.fd && b === x.td) || (a === x.td && b === x.fd); };
@@ -55,10 +56,12 @@ export function Form({ pre }: { pre: Prefill }) {
     if (driver && !deal && !sum) { haptic("err"); return setBad(true); }
     if (price !== null && (price < LIMITS.priceMin || price > LIMITS.priceMax)) return fail("price");
     setBusy(true);
-    const r = await run(() => call<{ post: MyPost; existing: boolean }>("POST", "/posts", {
+    const ad = {
       kind: driver ? plan : "pass", fromStop: v.fs, toStop: v.ts, door: v.door, date: at ? date : null, time: at ? time : null,
       seats: S.me?.vehicle?.seats ?? 0, people: n || 1, price, note: note.trim(),
-    }));
+    }, text = JSON.stringify(ad);
+    if (sent.current.ad !== text) sent.current = { ad: text, key: newKey() };
+    const r = await run(() => call<{ post: MyPost; existing: boolean }>("POST", "/posts", { ...ad, key: sent.current.key }, 3));
     setBusy(false);
     if (!r) return;
     setMine(r.post);
