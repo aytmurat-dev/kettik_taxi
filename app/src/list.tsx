@@ -4,9 +4,10 @@ import { LIMITS, REASONS, showPhone } from "../../shared/rules";
 import { colorText, type AppKey } from "../../shared/texts";
 import { dateOf, timeOf } from "../../shared/time";
 import type { Places, Post } from "../../shared/types";
-import { EMPTY, S, alpha, arrived, call, codeOf, dName, fail, go, leaving, newAd, now, price, run, sName, set, setFilter, t, toast, useStore, when, type Filter } from "./store";
+import { EMPTY, type Filter } from "./logic";
+import { S, alpha, arrived, call, codeOf, dName, fail, go, leaving, newAd, now, price, run, sName, set, setFilter, t, toast, useStore, when } from "./store";
 import { copyText, haptic } from "./tg";
-import { Bar, Btn, Card, Choice, Empty, EndsBox, Icon, Loader, Page, PeopleBadge, Pick, PlaceGrid, Plate, RouteRows, SeatBadge, Sheet, Square, Swatch, btn, swapped } from "./ui";
+import { Bar, Btn, Card, Choice, Empty, EndsBox, Icon, Loader, Page, PeopleBadge, Pick, PlaceGrid, Plate, RouteRows, Radios, SeatBadge, Sheet, Square, Stale, Swatch, btn, swapped } from "./ui";
 
 /** Hozirgi e'londa oxirgi o'zgargan soati, rejadagida jo'nash vaqti */
 const stamp = (p: Post) => (p.at === null ? timeOf(p.upd) : when(p));
@@ -31,11 +32,11 @@ function ReportSheet({ p, onClose }: { p: Post; onClose: () => void }) {
   const [r, setR] = useState<(typeof REASONS)[number]>(REASONS[0]), [busy, setBusy] = useState(false);
   return (
     <Sheet title={t("report_t")} onClose={onClose}>{(close) => <>
-      <div role="radiogroup" aria-label={t("report_t")} class="flex flex-col gap-2">{REASONS.map((x) => (
+      <Radios label={t("report_t")} class="flex flex-col gap-2">{REASONS.map((x) => (
         <button type="button" role="radio" aria-checked={x === r} onClick={() => setR(x)} class={`flex min-h-14 items-center gap-3 rounded-2xl px-4 text-left text-[17px] font-bold ${x === r ? "bg-on text-onon" : "bg-card"}`}>
           <span class={`grid size-[22px] shrink-0 place-items-center rounded-full border-2 ${x === r ? "border-accent bg-accent" : "border-edge"}`}>{x === r && <span class="size-2 rounded-full bg-onmain" />}</span>{t(`r_${x}` as AppKey)}
         </button>
-      ))}</div>
+      ))}</Radios>
       <Btn busy={busy} onClick={async () => {
         setBusy(true);
         const ok = await run(() => call("POST", `/posts/${p.id}/report`, { reason: r }));
@@ -72,7 +73,7 @@ export function CallBtn({ p, class: c = "h-[52px] w-[60px] rounded-[15px] max-[3
     setBusy(true);
     try { set({ dial: { p, view: "call", phone: (await call<{ phone: string }>("POST", `/posts/${p.id}/phone`)).phone } }); } catch (e) {
       const code = codeOf(e);
-      if (code !== "gone") fail(code); else { haptic("err"); set({ dial: { p, view: "gone", phone: "" } }); }
+      if (code !== "gone") fail(code); else { haptic("err"); const posts = new Map(S.posts); posts.delete(p.id); set({ posts, dial: { p, view: "gone", phone: "" } }); }
     }
     setBusy(false);
   };
@@ -93,7 +94,7 @@ export class PostCard extends Component<CardProps> {
     const pass = p.kind === "pass";
     return (
       <article class={`flex flex-col gap-[13px] rounded-[22px] bg-card p-4 ${move}`}>
-        <div class="flex items-start justify-between gap-3">
+        <div class="flex items-start justify-between gap-x-3 gap-y-1 max-[350px]:flex-wrap">
           <div class="min-w-0"><h3 class="text-[22px] font-black leading-[1.15] wrap-break-word">{p.name}</h3><div class="mt-0.5 text-[15px] text-dim">{stamp(p)}</div></div>
           {pass ? <PeopleBadge n={p.people} /> : <div class="shrink-0 text-xl font-black whitespace-nowrap">{price(p.price)}</div>}
         </div>
@@ -129,7 +130,7 @@ function FilterSheet({ sched, onClose }: { sched: boolean; onClose: () => void }
       ? <PlaceGrid any side={side} v={f} doorText={t(pass ? "door_find_d" : "door_find")} onSet={(v) => setF({ ...f, ...v })} onDone={() => setSide(null)} />
       : <>
         <section class="rounded-[20px] bg-card p-2.5"><EndsBox any v={f} onOpen={setSide} onSwap={() => setF(swapped(f))} /></section>
-        {!pass && <section role="radiogroup" aria-label={t("people_q")} class="flex items-center gap-1.5 rounded-[20px] bg-card py-2.5 pr-2.5 pl-4"><span class="flex-1 text-[17px] font-bold">{t("people_q")}</span>{[1, 2, 3, 4].map((x) => <Pick on={x === f.n} class="w-12 text-lg font-bold! max-[340px]:w-10" onClick={() => setF({ ...f, n: x })}>{x}</Pick>)}</section>}
+        {!pass && <Radios label={t("people_q")} class="flex items-center gap-1.5 rounded-[20px] bg-card py-2.5 pr-2.5 pl-4 max-[340px]:gap-1"><span class="flex-1 text-[17px] font-bold">{t("people_q")}</span>{[1, 2, 3, 4].map((x) => <Pick on={x === f.n} class="w-12 text-lg font-bold! max-[340px]:w-11" onClick={() => setF({ ...f, n: x })}>{x}</Pick>)}</Radios>}
         <Btn class="min-h-[58px]! text-lg!" onClick={() => { setFilter(f); close(); }}>{known ? t(pass ? "show_pass" : "show_taxi", { n }) : t(pass ? "see_pass" : "see_taxi")}</Btn>
         {!isEmpty(f) && <Btn kind="ghost" class="min-h-11! text-ink!" onClick={() => setF(EMPTY)}>{t("clear")}</Btn>}
       </>}</Sheet>
@@ -149,7 +150,7 @@ const Skeleton = () => (
 );
 
 export function List({ notice }: { notice?: preact.ComponentChildren }) {
-  const { live, fresh, filter: f } = useStore();
+  const { fresh, filter: f } = useStore();
   const [open, setOpen] = useState(false), [sched, setSched] = useState(false), pass = role();
   const all = visible(), some = (s: boolean) => all.filter((p) => (p.at !== null) === s);
   const shown = some(sched).sort((a, b) => (sched ? a.at! - b.at! : b.upd - a.upd));
@@ -164,12 +165,12 @@ export function List({ notice }: { notice?: preact.ComponentChildren }) {
     o.observe(end.current!);
     return () => o.disconnect();
   }, [lim, more]);
-  const wait = !fresh && !S.posts.size && !notice;
+  const wait = !fresh && !shown.length && !notice;
   return <>
     <Bar>
       <div class="min-w-0 flex-1">
         <span class="flex min-h-[18px] flex-wrap items-center gap-2 text-sm font-medium">{t(pass ? "passengers" : "taxis")}
-          {!notice && !wait && !(live && fresh) && <span role="status" class={`a-late rounded-md px-2 text-[13px] font-bold ${fresh ? "bg-navy text-white" : "bg-track text-ink"}`}>{t(fresh ? "stale" : "updating")}</span>}</span>
+          {!notice && !wait && <Stale />}</span>
         <h1 class={`font-black leading-[1.2] wrap-break-word ${line.length > 24 ? "text-lg" : line.length > 21 ? "text-xl" : "text-[22px]"}`}>{line}</h1>
         {extra && <span class="mt-px block text-[15px] font-medium leading-tight">{extra}</span>}
       </div>
@@ -183,7 +184,7 @@ export function List({ notice }: { notice?: preact.ComponentChildren }) {
       {more && <div ref={end} />}
       {!shown.length && (wait ? <Skeleton /> : (
         <Empty title={t(pass ? "empty_pass" : "empty_taxi")} text={notice || S.mine.length ? undefined : t(pass ? "empty_pass_d" : "empty_taxi_d")}>
-          {!notice && !S.mine.length && <Btn icon="ad" onClick={() => newAd({ kind: sched ? "sched" : "now", fs: f.fs ?? undefined, ts: f.ts ?? undefined, door: f.door, people: f.n })}>{t(pass ? "give_ad" : "need_taxi")}</Btn>}
+          {!notice && !S.mine.length && <Btn icon="ad" onClick={() => newAd({ kind: sched ? "sched" : "now", fd: f.fd, fs: f.fs, td: f.td, ts: f.ts, door: f.door, people: f.n })}>{t(pass ? "give_ad" : "need_taxi")}</Btn>}
           {!isEmpty(f) && !notice && <Btn kind="plain" onClick={() => setFilter(EMPTY)}>{t(pass ? "all_pass" : "all_taxi")}</Btn>}
         </Empty>
       ))}

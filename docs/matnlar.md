@@ -35,10 +35,13 @@ Bu fayl avtomatik yaratiladi (`npm run texts`). Matnni o'zgartirish uchun `share
 | waiting | Kútilmekte | Күтилмекте |
 | waiting_d | Telegram aynasında ruqsat beriń. | Телеграм айнасында руқсат бериң. |
 | phone_late | Nomer ele kelmedi | Номер еле келмеди |
-| phone_late_d | Internetti tekserip, qayta urınıń. | Ынтернетти тексерип, қайта урының. |
+| phone_late_d | Bot jazǵan juwaptı kóriń. Juwap joq bolsa, qayta urınıń. | Бот жазған жуўапты көриң. Жуўап жоқ болса, қайта урының. |
 | phone_no | Nomer jiberilmedi | Номер жиберилмеди |
 | phone_no_new | Dawam etiw ushın nomer kerek. | Даўам етиў ушын номер керек. |
 | phone_no_old | Siz ruqsat bermedińiz. Eski nomer ózgermedi. | Сиз руқсат бермедиңиз. Ески номер өзгермеди. |
+| phone_same | Nomer ózgermedi | Номер өзгермеди |
+| phone_old | Telegram eskirgen | Телеграм ескирген |
+| phone_old_d | Telegramdı jańalap, qayta urınıń. | Телеграмды жаңалап, қайта урының. |
 | write_t | Xabarlarǵa ruqsat | Хабарларға руқсат |
 | write_d | Daǵazańız ózi jabılsa, bot sizge xabar beredi. | Дағазаңыз өзи жабылса, бот сизге хабар береди. |
 | write_b | Ruqsat beriw | Руқсат бериў |
@@ -129,6 +132,9 @@ Bu fayl avtomatik yaratiladi (`npm run texts`). Matnni o'zgartirish uchun `share
 | r_other | Basqa | Басқа |
 | report_send | Shaǵım jiberiw | Шағым жибериў |
 | report_ok | Shaǵım qabıl etildi | Шағым қабыл етилди |
+| need_way | Qay jerden hám qay jerge ekenin tańlań. | Қай жерден ҳәм қай жерге екенин таңлаң. |
+| need_brand | Markasın tańlań. | Маркасын таңлаң. |
+| need_color | Reńin tańlań. | Реңин таңлаң. |
 | new_taxi | Taksi daǵazası | Такси дағазасы |
 | new_pass | Taksi kerek | Такси керек |
 | my_ways | Meniń jollarım | Мениң жолларым |
@@ -204,6 +210,7 @@ Bu fayl avtomatik yaratiladi (`npm run texts`). Matnni o'zgartirish uchun `share
 | deleted | Akkaunt óshirildi | Аккаунт өширилди |
 | blocked_t | Akkaunt bloklanǵan | Аккаунт блокланған |
 | blocked_d | Bul qátelik dep oylasańız, adminge jazıń. | Бул қәтелик деп ойласаңыз, админге жазың. |
+| support_b | Adminge jazıw | Админге жазыў |
 | limit_t | Xızmet 05:00 de tiklenedi | Хызмет 05:00 де тикленеди |
 | limit_d | Búgingi limit tawsıldı. Tómende sońǵı saqlanǵan dizim. | Бүгинги лимит таўсылды. Төменде соңғы сақланған дизим. |
 | offline_t | Baylanıs joq | Байланыс жоқ |
@@ -229,7 +236,7 @@ Bu fayl avtomatik yaratiladi (`npm run texts`). Matnni o'zgartirish uchun `share
 | e_phone_old | Nomerińizdi qayta tastıyıqlań: Profil → Telefon nomerin ózgertiw. | Номериңизди қайта тастыйықлаң: Профил → Телефон номерин өзгертиў. |
 | e_past | Bul waqıt ótip ketken. | Бул ўақыт өтип кеткен. |
 | e_same | Eki tárepte bir bándirgi turıptı. | Еки тәрепте бир бәндирги турыпты. |
-| e_plate | Nomer úlgisi: 95 A 123 BC | Номер үлгиси: 95 А 123 БЦ |
+| e_plate | Nomer úlgisi: {s} | Номер үлгиси: {s} |
 | e_stop | Bul bándirgi házir islemeydi. | Бул бәндирги ҳәзир ислемейди. |
 | e_open | Sizde usınday ashıq daǵaza bar. | Сизде усындай ашық дағаза бар. |
 | e_blocked | Akkaunt bloklanǵan. | Аккаунт блокланған. |
@@ -311,7 +318,7 @@ Bu fayl avtomatik yaratiladi (`npm run texts`). Matnni o'zgartirish uchun `share
 | a_u_write | Bazaǵa jazıw | Базаға жазыў |
 | a_u_do | Janlı baylanıs | Жанлы байланыс |
 | a_u_bot | Bot xabarları | Бот хабарлары |
-| a_u_none | Cloudflare statistikası ele jalǵanbaǵan | Цлоудфларе статистикасы еле жалғанбаған |
+| a_u_none | Statistika ele jalǵanbaǵan | Статистика еле жалғанбаған |
 | a_at | {t} da jańalanǵan | {t} да жаңаланған |
 | a_find | Telefon yamasa mashina nomeri | Телефон ямаса машина номери |
 | a_block | Bloklaw | Блоклаў |

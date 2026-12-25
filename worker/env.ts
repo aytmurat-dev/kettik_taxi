@@ -11,6 +11,8 @@ export interface Env {
   BOT_USERNAME: string;
   APP_URL: string;
   DO_HINT: DurableObjectLocationHint;
+  /** Bloklangan odam yozadigan havola: https://t.me/... Bo'lmasa, ilovada tugma chiqmaydi */
+  SUPPORT?: string;
   // Maxfiy: wrangler secret put
   BOT_TOKEN: string;
   WEBHOOK_SECRET: string;

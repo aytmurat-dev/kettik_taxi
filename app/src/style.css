@@ -42,7 +42,7 @@
   color-scheme: dark;
   --bg: #0b1222; --card: #17233f; --ink: #f3f5fa; --dim: #a9b4cc; --line: #2a3859; --track: #101a31; --sel: #2c3b60;
   --main: #ffc61a; --onmain: #14213d; --accent: #14213d; --on: #ffc61a; --onon: #14213d;
-  --head: #17233f; --taken: #43547f; --danger: #ff9a8f; --ok: #2f9a5b;
+  --head: #17233f; --taken: #5a6da0; --danger: #ff9a8f; --ok: #2f9a5b;
 }
 /* Sariq karta yorug' mavzudagi ranglarda qoladi (masalan, mashina kartasi) */
 .on-taxi { --ink: #14213d; --main: #14213d; --onmain: #fff; --accent: #ffc61a; color: #14213d; background: #ffc61a; }
@@ -57,12 +57,13 @@
   button:disabled { cursor: default; }
   select { appearance: none; }
   input::placeholder { color: var(--dim); opacity: 1; }
-  :focus-visible { outline: 3px solid #2f7de1; outline-offset: 2px; }
+  :focus-visible { outline: 3px solid #1f6bd0; outline-offset: 2px; }
 }
 @utility field {
   width: 100%; min-height: 56px; padding: 0 16px; border-radius: 16px; background: var(--card); font-size: 18px; font-weight: 700;
 }
 @utility safe-b { padding-bottom: max(14px, env(safe-area-inset-bottom), var(--tg-safe-area-inset-bottom, 0px)); }
+@utility safe-b6 { padding-bottom: max(24px, env(safe-area-inset-bottom), var(--tg-safe-area-inset-bottom, 0px)); }
 @utility nums { font-variant-numeric: tabular-nums; }
 @utility no-bar { scrollbar-width: none; &::-webkit-scrollbar { display: none; } }
 

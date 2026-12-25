@@ -2,18 +2,13 @@ import { useRef, useState } from "preact/hooks";
 import { LIMITS, showSum } from "../../shared/rules";
 import { DAY, dateOf, toTs } from "../../shared/time";
 import type { MyPost } from "../../shared/types";
-import { S, call, dName, err, fail, go, newKey, now, price as money, run, sName, set, setMine, t, toast, type Ends, type Prefill, type Way } from "./store";
+import { districtOf, endsOf, sameWay, type Ends, type Prefill, type Way } from "./logic";
+import { S, call, dName, err, go, newKey, now, price as money, run, sName, set, setMine, t, toast } from "./store";
 import { haptic } from "./tg";
-import { Btn, Check, Choice, EndsBox, Head, Icon, Page, Pick, PlaceGrid, Sheet, Stepper, swapped } from "./ui";
+import { Bad, Btn, Check, Choice, EndsBox, Head, Page, Pick, PlaceGrid, Radios, Sheet, Stepper, reshape, swapped } from "./ui";
 
-const distOf = (id?: number | null) => {
-  const s = S.places?.stops.find((x) => x.id === id && !x.off);
-  return s && S.places?.districts.some((d) => d.id === s.d && !d.off) ? s.d : null;
-};
-const ends = (w: { fs?: number; ts?: number; door?: boolean }): Ends => {
-  const fd = distOf(w.fs), td = distOf(w.ts);
-  return { fd, fs: fd && w.fs!, td, ts: td && w.ts!, door: !!w.door };
-};
+const distOf = (id: number) => districtOf(S.places, id), ends = (w: Prefill) => endsOf(S.places, w);
+const same = (w: Way, v: Ends) => sameWay({ fd: distOf(w.fs), td: distOf(w.ts) }, v);
 const digits = (s: string) => s.replace(/\D/g, "");
 const two = (n: number) => String(n).padStart(2, "0");
 const box = "flex flex-col gap-3 rounded-[20px] bg-card p-2.5";
@@ -31,31 +26,39 @@ export function Form({ pre }: { pre: Prefill }) {
   const driver = S.me?.role === "driver";
   const ways = driver ? S.ways.filter((w) => distOf(w.fs) && distOf(w.ts)) : [];
   // Yo'l oldindan ma'lum bo'lmasa, haydovchining oxirgi yo'li turadi
-  const [start] = useState<Partial<Way> & Prefill>(() => (pre.fs || pre.ts || !ways.length ? pre : { ...pre, ...ways[0] }));
+  const [start] = useState<Prefill>(() => {
+    const v = ends(pre);
+    if (v.fd || v.td) return pre.price === undefined ? { ...pre, price: ways.find((w) => same(w, v))?.price } : pre;
+    return { ...pre, ...ways[0] };
+  });
   const [v, setV] = useState(() => ends(start));
   const [plan, setPlan] = useState<"now" | "sched">(pre.kind ?? "now");
-  const [day, setDay] = useState<"today" | "tomorrow">("tomorrow"), [time, setTime] = useState("07:30");
+  const [day, setDay] = useState<"today" | "tomorrow">("tomorrow"), [time, setTime] = useState(pre.time ?? "07:30");
   const [n, setN] = useState(Math.min(LIMITS.maxSeats, pre.people ?? 1)), [note, setNote] = useState(pre.note ?? "");
-  const [deal, setDeal] = useState(start.price === null), [sum, setSum] = useState(start.price ? String(start.price) : ""), [bad, setBad] = useState(false);
+  const [deal, setDeal] = useState(start.price === null), [sum, setSum] = useState(start.price ? String(start.price) : ""), [bad, setBad] = useState<"" | "way" | "same" | "past" | "need" | "price">("");
   const [side, setSide] = useState<"from" | "to" | null>(null), [opened, setOpened] = useState(v), [busy, setBusy] = useState(false);
   const sent = useRef({ ad: "", key: "" }); // javob kelmay, tugma qayta bosilsa, o'sha e'lon o'sha kalit bilan ketadi
+  const wrong = (k: typeof bad) => { haptic("err"); setBad(k); };
   const leave = () => go({ name: S.mine.length || S.last ? "mine" : "list" });
 
-  const same = (w: Way, x: Ends) => { const a = distOf(w.fs), b = distOf(w.ts); return (a === x.fd && b === x.td) || (a === x.td && b === x.fd); };
   const exact = (w: Way) => same(w, v) && w.door === v.door && (v.door || (w.fs === v.fs ? w.ts === v.ts : w.fs === v.ts && w.ts === v.fs));
-  const setPrice = (p: number | null | undefined) => { setSum(p ? String(p) : ""); setDeal(p === null); setBad(false); };
-  // Yo'nalish almashsa: tanish yo'lning narxi o'zi qo'yiladi, yangisida maydon bo'shaydi
-  const closePick = () => { setSide(null); if (driver && !same({ fs: opened.fs!, ts: opened.ts!, door: false, price: null }, v)) setPrice(ways.find((w) => same(w, v))?.price); };
+  const setPrice = (p: number | null | undefined) => { setSum(p ? String(p) : ""); setDeal(p === null); setBad(""); };
+  // Yo'nalish almashsa: tanish yo'lning narxi o'zi qo'yiladi, yangisida maydon bo'shaydi. Yo'nalishdan oldin yozilgan narx esa qoladi
+  const closePick = () => {
+    setSide(null); setBad("");
+    const w = ways.find((x) => same(x, v));
+    if (driver && !sameWay(opened, v) && (w || (opened.fd && opened.td))) setPrice(w?.price);
+  };
 
   const publish = async () => {
-    if (!v.fs || !v.ts) return fail("bad");
-    if (v.fs === v.ts || (v.door && v.fd === v.td)) return fail("same");
+    if (!v.fs || !v.ts) return wrong("way");
+    if (v.fs === v.ts || (v.door && v.fd === v.td)) return wrong("same");
     const date = dateOf(now() + (day === "tomorrow" ? DAY : 0)), at = plan === "sched" ? toTs(date, time) : null;
-    if (at !== null && at <= now()) return fail("past");
+    if (at !== null && at <= now()) return wrong("past");
     const price = driver && !deal ? Number(sum) : null;
-    if (driver && !deal && !sum) { haptic("err"); return setBad(true); }
-    if (price !== null && (price < LIMITS.priceMin || price > LIMITS.priceMax)) return fail("price");
-    setBusy(true);
+    if (driver && !deal && !sum) return wrong("need");
+    if (price !== null && (price < LIMITS.priceMin || price > LIMITS.priceMax)) return wrong("price");
+    setBad(""); setBusy(true);
     const ad = {
       kind: driver ? plan : "pass", fromStop: v.fs, toStop: v.ts, door: v.door, date: at ? date : null, time: at ? time : null,
       seats: S.me?.vehicle?.seats ?? 0, people: n || 1, price, note: note.trim(),
@@ -75,6 +78,7 @@ export function Form({ pre }: { pre: Prefill }) {
     toast(r.existing ? err("open") : t("published"), r.existing);
   };
 
+  const badPrice = bad === "need" || bad === "price";
   return <>
     <Head title={t(driver ? "new_taxi" : "new_pass")} onBack={leave} />
     <Page>
@@ -91,35 +95,37 @@ export function Form({ pre }: { pre: Prefill }) {
           })}</div>
         </div>}
         <EndsBox v={v} onOpen={(s) => { setOpened(v); setSide(s); }} onSwap={() => setV(swapped(v))} />
+        {(bad === "way" || bad === "same") && <Bad>{bad === "way" ? t("need_way") : err(bad)}</Bad>}
         {v.door && <p class="px-1.5 pb-1 text-[15px] leading-[1.35] text-dim">{t(driver ? "door_note_d" : "door_note")}</p>}
       </section>
       <section class={box}>
-        <Choice label={t("when")} value={plan} onPick={setPlan} options={[["now", t("now")], ["sched", t("sched")]]} />
+        <Choice label={t("when")} value={plan} onPick={(x) => { setPlan(x); setBad(""); }} options={[["now", t("now")], ["sched", t("sched")]]} />
         {plan === "sched" && <div class="flex flex-wrap items-center gap-x-3.5 gap-y-2">
-          <div role="radiogroup" aria-label={t("day")} class="flex min-w-[140px] flex-1 gap-1.5">{(["today", "tomorrow"] as const).map((d) => <Pick on={d === day} class="min-h-[50px]! flex-1" onClick={() => setDay(d)}>{t(d)}</Pick>)}</div>
-          <Clock value={time} onSet={setTime} />
+          <Radios label={t("day")} class="flex min-w-[140px] flex-1 gap-1.5">{(["today", "tomorrow"] as const).map((d) => <Pick on={d === day} class="min-h-[50px]! flex-1" onClick={() => { setDay(d); setBad(""); }}>{t(d)}</Pick>)}</Radios>
+          <Clock value={time} onSet={(x) => { setTime(x); setBad(""); }} />
         </div>}
+        {bad === "past" && <Bad>{err(bad)}</Bad>}
       </section>
       {driver ? (
         <section class="flex flex-col gap-1 rounded-[20px] bg-card px-2.5 pt-3 pb-1.5">
           <label class="flex flex-col gap-1.5"><span class="pl-1.5 text-[17px] font-bold">{t("price")}</span>
-            <span class={`flex min-h-[58px] items-center gap-2.5 rounded-[14px] px-4 ${deal ? "bg-track" : "bg-bg"} ${bad ? "a-shake inset-ring-2 inset-ring-danger" : ""}`}>
-              <input inputMode="numeric" class={`nums min-w-0 flex-1 bg-transparent outline-none ${sum ? "text-2xl font-black" : "text-lg"} ${deal ? "text-dim" : ""}`} disabled={deal} aria-invalid={bad} placeholder={deal ? "" : t("price_ph")} value={sum && showSum(Number(sum))}
-                onInput={(e) => { const x = digits(e.currentTarget.value).slice(0, 8); e.currentTarget.value = x && showSum(Number(x)); setSum(x); setBad(false); }} />
+            <span class={`flex min-h-[58px] items-center gap-2.5 rounded-[14px] px-4 ${deal ? "bg-track" : "bg-bg"} ${badPrice ? "a-shake inset-ring-2 inset-ring-danger" : "focus-within:inset-ring-2 focus-within:inset-ring-ink"}`}>
+              <input inputMode="numeric" class={`nums min-w-0 flex-1 bg-transparent outline-none ${sum ? "text-2xl font-black" : "text-lg"} ${deal ? "text-dim" : ""}`} disabled={deal} aria-invalid={badPrice} enterKeyHint="done" placeholder={deal ? "" : t("price_ph")} value={sum && showSum(Number(sum))}
+                onInput={(e) => { const x = digits(e.currentTarget.value).slice(0, 8); reshape(e.currentTarget, x && showSum(Number(x))); setSum(x); setBad(""); }} />
               <span class="text-[17px] font-medium text-dim">{t("currency")}</span>
             </span></label>
-          {bad && <p role="alert" class="mx-1.5 mt-0.5 flex items-center gap-2 text-[15px] font-bold text-danger"><Icon n="warn" class="size-5" w={2.2} />{t("price_need")}</p>}
-          <Check on={deal} label={t("deal")} onSet={(x) => { setDeal(x); setBad(false); }} />
+          {badPrice && <Bad>{bad === "need" ? t("price_need") : err(bad)}</Bad>}
+          <Check on={deal} label={t("deal")} onSet={(x) => { setDeal(x); setBad(""); }} />
         </section>
       ) : <>
         <section class="rounded-[20px] bg-card py-2.5 pr-2.5 pl-4">
           <div class="flex items-center gap-1.5"><span class="flex-1 text-[17px] font-bold">{t("people_q")}</span>
             <Stepper label={t("people_q")} value={n} max={LIMITS.maxSeats} onSet={setN} size="size-[52px] rounded-[14px] text-[28px]">
-              <input inputMode="numeric" maxLength={2} aria-label={t("people_q")} class="nums h-[52px] w-16 min-w-0 rounded-[14px] bg-bg text-center text-[26px] font-black" value={n || ""} onInput={(e) => { const x = Math.min(LIMITS.maxSeats, Number(digits(e.currentTarget.value))); e.currentTarget.value = x ? String(x) : ""; setN(x); }} onBlur={() => n || setN(1)} />
+              <input inputMode="numeric" maxLength={2} enterKeyHint="done" aria-label={t("people_q")} class="nums h-[52px] w-16 min-w-0 rounded-[14px] bg-bg text-center text-[26px] font-black" value={n || ""} onInput={(e) => { const x = Math.min(LIMITS.maxSeats, Number(digits(e.currentTarget.value))); e.currentTarget.value = x ? String(x) : ""; setN(x); }} onBlur={() => n || setN(1)} />
             </Stepper></div>
           {n > 4 && <p class="mt-2.5 mb-1 text-[15px] leading-[1.35] text-dim">{t("cars_n", { n: Math.ceil(n / 4) })}</p>}
         </section>
-        <section class={box}><label class="flex flex-col gap-1.5"><span class="pl-1.5 text-[17px] font-bold">{t("note")}</span><input class="min-h-[50px] w-full rounded-[14px] bg-bg px-3.5" maxLength={LIMITS.noteLen} placeholder={t("note_ph")} value={note} onInput={(e) => setNote(e.currentTarget.value)} /></label></section>
+        <section class={box}><label class="flex flex-col gap-1.5"><span class="pl-1.5 text-[17px] font-bold">{t("note")}</span><input class="min-h-[50px] w-full rounded-[14px] bg-bg px-3.5" maxLength={LIMITS.noteLen} enterKeyHint="done" placeholder={t("note_ph")} value={note} onInput={(e) => setNote(e.currentTarget.value)} /></label></section>
         <p class="mx-1.5 text-[15px] leading-[1.35] text-dim">{t("phone_seen")}</p>
       </>}
     </Page>

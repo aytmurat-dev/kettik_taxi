@@ -13,7 +13,7 @@ const errors = [];
 let step = "";
 const log = (m) => { step = m; console.log("•", m); };
 
-async function phone(id, { dark = false, width = 390, path = "/", tz = "America/New_York", name } = {}) {
+async function phone(id, { dark = false, width = 390, path = "/", tz = "America/New_York", name, live = true } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height: 780 }, timezoneId: tz, deviceScaleFactor: 1, locale: "en-US" });
   ctx.setDefaultTimeout(6000);
   const page = await ctx.newPage();
@@ -26,9 +26,12 @@ async function phone(id, { dark = false, width = 390, path = "/", tz = "America/
   await page.route("https://telegram.org/**", (r) => r.fulfill({ contentType: "text/javascript", body: stub }));
   const theme = dark ? { bg_color: "#17212b", secondary_bg_color: "#0e1621", section_bg_color: "#17212b", text_color: "#f5f5f5", link_color: "#6ab3f3" } : { bg_color: "#ffffff", secondary_bg_color: "#efeff3", section_bg_color: "#ffffff", text_color: "#000000", link_color: "#2481cc" };
   const url = `${s.base}${path}#tgWebAppData=${encodeURIComponent(initData(id, name))}&tgWebAppVersion=8.0&tgWebAppPlatform=android&tgWebAppThemeParams=${encodeURIComponent(JSON.stringify(theme))}`;
+  // `live: false`: jonli ulanishni `cut` bilan uzib, qaytadan ulanmaydigan qilsa bo'ladi
+  let sock, off = false, tried = 0;
+  if (!live) await page.routeWebSocket(/api\/live/, (w) => { if (off) { tried++; return void setTimeout(() => w.close(), 30); } sock = w; w.connectToServer(); });
   await page.goto(url);
   const btn = (n) => page.getByRole("button", { name: n, exact: true });
-  return { page, ctx, url, btn, shot: async (n) => { if (shots) { await sleep(150); await page.screenshot({ path: `${shots}/${n}.png` }); } } };
+  return { page, ctx, url, btn, cut: () => { off = true; return sock.close(); }, tried: () => tried, shot: async (n) => { if (shots) { await sleep(150); await page.screenshot({ path: `${shots}/${n}.png` }); } } };
 }
 const radio = (x, n) => x.getByRole("radio", { name: n, exact: true });
 const pickPlace = async (p, which, d, stop, done = "Tayın") => {
@@ -44,7 +47,11 @@ try {
   for (const [district, lat, cyr] of [[1, "Oraylıq bazar", "Орайлық базар"], [1, "Avtovokzal", "Автовокзал"], [2, "Kegeyli orayı", "Кегейли орайы"], [2, "Kegeyli bazarı", "Кегейли базары"]]) assert.equal((await s.api(ADMIN, "POST", "/admin/stops", { district, lat, cyr })).status, 200);
 
   log("Telegram tashqarisida");
-  const out = await browser.newPage(); await out.goto(s.base); await out.getByText("Telegram arqalı ashıń").waitFor(); await out.close();
+  const out = await browser.newPage(); await out.goto(s.base); await out.getByText("Telegram arqalı ashıń").waitFor(); assert.equal(await out.getByRole("link").getAttribute("href"), "/bot/open"); await out.close();
+  // Yo'q manzil: 404 sahifasi, Worker'siz (u JSON qaytaradi) va uzoq keshsiz. Bir yil faqat bor fayl saqlanadi
+  const file = async (path) => { const r = await fetch(s.base + path); return [r.status, r.headers.get("content-type").split(";")[0], r.headers.get("cache-control").includes("immutable")]; };
+  for (const path of ["/assets/yoq.js", "/wp-login.php"]) assert.deepEqual(await file(path), [404, "text/html", false]);
+  assert.deepEqual(await file(/\/assets\/index-[^"]+\.js/.exec(await (await fetch(s.base)).text())[0]), [200, "text/javascript", true]);
 
   log("haydovchi ro'yxatdan o'tadi");
   const d = await phone(11, { name: "Azamat" });
@@ -62,6 +69,7 @@ try {
 
   log("haydovchi e'lon beradi");
   await nav(d, "Daǵazam"); await d.shot("09-elon-yoq"); await d.btn("Daǵaza beriw").click();
+  await d.btn("Daǵazanı shıǵarıw").click(); await d.page.getByRole("alert").getByText("Qay jerden hám qay jerge").waitFor();
   await pickPlace(d, "Qay jerden", "Nókis", "Oraylıq bazar"); await pickPlace(d, "Qay jerge", "Kegeyli", "Kegeyli orayı");
   await d.btn("Daǵazanı shıǵarıw").click(); await d.page.getByText("Bahanı jazıń yamasa").waitFor(); await sleep(400); await d.shot("10-narx-xatosi");
   await d.page.getByPlaceholder("Mısalı: 20 000").fill("20000"); await d.shot("11-elon-formasi");
@@ -92,6 +100,20 @@ try {
   log("aloqa uzilsa son ortga qaytadi va yozuv chiqadi");
   await d.ctx.setOffline(true); await d.page.getByRole("button", { name: /^\+1/ }).click(); await d.page.getByText("Baylanıs joq. Qayta urınıń.").waitFor({ timeout: 8000 });
   await d.page.locator("text=/^1$/").first().waitFor(); await d.ctx.setOffline(false);
+
+  log("muddat ilovadan uzaytiriladi, aloqa uzilsa saqlangan ro'yxat turadi");
+  const e = 33, set = (duration, warn) => s.api(ADMIN, "PUT", "/admin/settings", { duration, warn });
+  await s.api(e, "GET", "/boot"); await s.api(e, "PATCH", "/me", { alphabet: "lat", role: "passenger", botOk: true }); await s.contact(e);
+  await set(30, 15); const ad = (await s.api(e, "POST", "/posts", { kind: "pass", fromStop: 1, toStop: 3, people: 2, price: null, note: "" })).data.post; await set(90, 45);
+  const x = await phone(e, { live: false }); await seats(x, 1).waitFor(); await nav(x, "Daǵazam"); await x.btn("Uzaytıw").click(); await x.page.getByText("ǵa shekem uzaytıldı").waitFor(); await x.btn("Uzaytıw").waitFor({ state: "detached" }); await x.shot("16b-uzaytirildi");
+  assert.ok((await s.api(e, "GET", "/boot")).data.mine[0].exp - ad.exp > 3000);
+  await x.cut(); await x.page.getByText("Jańalanbay atır").waitFor(); await x.page.route("**/api/**", (r) => r.abort());
+  await nav(x, "Taksiler"); await x.btn("Filtr").click(); await x.page.getByRole("dialog").getByRole("button", { name: /^Qay jerge/ }).click(); await radio(x.page, "Kegeyli").click(); await x.btn("Tayın").click(); await x.btn("Taksilerdi kóriw").or(x.btn("Kórsetiw: 1 taksi")).click(); await seats(x, 1).waitFor();
+  await s.api(e, "POST", `/posts/${ad.id}/op`, { op: "close", key: crypto.randomUUID() }); await set(90, 15);
+  await x.page.unroute("**/api/**"); await sleep(5000); assert.ok(x.tried() <= 4, `${x.tried()} marta ulanishga urindi`); // ulanib darhol yopilsa ham oralig'i uzayib boradi
+  // Server bekatlarni bermasa (juda tez-tez ochilgan) va telefonda nusxasi yo'q bo'lsa, kirish ekranida qotib qolmaydi
+  await x.page.addInitScript(() => localStorage.clear()); await x.page.route("**/api/boot*", async (r) => { const response = await r.fetch(); await r.fulfill({ response, json: { ...(await response.json()), places: null } }); });
+  await x.page.reload(); await x.page.getByText("Baylanıs joq", { exact: true }).waitFor(); await x.page.unroute("**/api/boot*"); await x.btn("Qayta urınıw").click(); await x.page.getByRole("navigation").waitFor(); await x.ctx.close();
 
   log("qayta ochish: tezlik va so'rovlar soni");
   const p2 = await p.ctx.newPage(); let api = 0;
@@ -125,7 +147,7 @@ try {
 
   log("profil: rol almashadi, mashina o'zgaradi");
   await nav(d, "Profil"); await d.shot("28-profil"); await d.btn("Mashinanı ózgertiw").click(); assert.equal(await d.page.getByLabel("Mámleketlik nomeri").inputValue(), "A 123 BC"); await radio(d.page, "Mámleketlik").click(); await d.page.getByLabel("Mámleketlik nomeri").fill("456xyz"); await d.btn("Saqlaw").click(); await d.page.getByRole("img", { name: /95 456 XYZ/ }).waitFor();
-  await d.btn("Telefon nomerin ózgertiw").click(); await sleep(300); await d.shot("29-telefon-oynasi"); await d.btn(share).click(); await d.page.getByText("Nomer jańalandı").waitFor({ timeout: 9000 }); await d.page.getByRole("dialog").waitFor({ state: "detached" });
+  await d.btn("Telefon nomerin ózgertiw").click(); await sleep(300); await d.shot("29-telefon-oynasi"); await d.btn(share).click(); await d.page.getByText("Nomer ózgermedi").waitFor({ timeout: 9000 }); await d.page.getByRole("dialog").waitFor({ state: "detached" });
   await radio(d.page, "Jolawshı").click(); await d.page.getByRole("navigation").getByRole("button", { name: "Taksiler" }).waitFor();
   await nav(p, "Профил"); await radio(p.page, "Айдаўшы").click(); await p.btn("Аўа, алмастырыў").click(); await p.page.getByText("Машинаңызды қосың").waitFor(); await p.shot("30-mashinasiz");
 
@@ -141,7 +163,7 @@ try {
   await open("Paydalanıwshılar"); await a.page.getByRole("searchbox").fill("0000022"); await a.btn("Bloklaw").click(); await sleep(300); await a.shot("35-bloklash"); await a.btn("Awa, bloklaw").click(); await a.page.getByText("Bloklanǵan", { exact: true }).waitFor(); await p.page.getByText("Аккаунт блокланған").waitFor({ timeout: 3000 }); await p.shot("36-bloklangan");
   await a.btn("Bloktan shıǵarıw").click(); await a.btn("Bloklaw").waitFor(); await back();
   await open("Sazlawlar"); await a.page.getByRole("button", { name: /jabılıwı −10/ }).click(); await a.btn("Saqlaw").click(); await a.page.getByText("Saqlandı").waitFor(); await a.shot("37-sozlamalar"); assert.equal((await s.api(ADMIN, "GET", "/admin/settings")).data.duration, 80); await back();
-  await open("Jurnal"); await a.page.getByText("Sazlaw ózgerdi").waitFor(); await a.shot("38-jurnal"); await back();
+  await open("Jurnal"); await a.page.getByText("Sazlaw ózgerdi").nth(3).waitFor(); assert.equal(await a.page.getByText("Sazlaw ózgerdi").count(), 4); /* uchtasi muddat qadamidan */ await a.shot("38-jurnal"); await back();
   await open("Daǵazalar"); await a.shot("39-elonlar"); await back(); assert.equal(await a.page.getByText("Toparlar").count(), 0);
 
   log("akkauntni o'chirish boshiga qaytaradi");
