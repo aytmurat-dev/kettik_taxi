@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import WebSocket from "ws";
 import { ADMIN, initData, sleep, startStack } from "./lib.mjs";
 const N = Number(process.argv[2] ?? 200), OPS = 20; // LIMITS.opsPerMinute dan oshmasin
-const s = await startStack(8792);
+const s = await startStack();
 const pool = async (n, k, f) => { let i = 0; await Promise.all(Array.from({ length: k }, async () => { while (i < n) await f(i++); })); };
 const pct = (a, p) => a.sort((x, y) => x - y)[Math.min(a.length - 1, Math.floor(a.length * p))];
 try {
@@ -23,7 +23,7 @@ try {
     const w = new WebSocket(`${s.base.replace("http", "ws")}/api/live`, ["kettik", Buffer.from(initData(5000 + i)).toString("base64url")]);
     socks.push(w);
     w.on("open", () => w.send(JSON.stringify({ t: "sub", r: { fd: 1, td: i % 2 ? 2 : null } })));
-    w.on("message", (d) => { const x = JSON.parse(d); if (x.t === "snap") ok(); if (x.t === "up") m.set(x.p.rev, Date.now()); });
+    w.on("message", (d) => { const x = JSON.parse(String(d)); if (x.t === "snap") ok(null); if (x.t === "up") m.set(x.p.rev, Date.now()); });
     w.on("error", no);
   })));
   console.log(`${N} ta ulanish ochildi: ${Date.now() - t} ms`);
