@@ -188,12 +188,36 @@ describe("shikoyat va raqam cheklovi", () => {
     await sql("UPDATE users SET phone_at = phone_at - ? WHERE id = 3", LIMITS.phoneAge + 5).run();
     expect((await need(3) as any).data.e).toBe("phone_old");
   });
+  it("tasdiq vaqti yozilmagan raqam ham ikki shikoyatdan keyin qayta so'raladi", async () => {
+    await driver(1); await passenger(2); await passenger(3); const { post } = (await taxi(1)).data; await sql("UPDATE users SET phone_at = NULL WHERE id = 1").run();
+    for (const id of [2, 3]) await api(id, "POST", `/posts/${post.id}/report`, { reason: "phone" });
+    await op(1, post.id, "close"); expect(await taxi(1)).toMatchObject({ status: 403, data: { e: "phone_old" } });
+  });
+  it("muddati o'tgan e'lonni yangi e'lon yopsa ham, undan ikki kun shikoyat qilish mumkin", async () => {
+    await driver(1); await passenger(2); const { post } = (await taxi(1)).data; await sql("UPDATE posts SET updated_at = updated_at - 3 * 86400, expires_at = 1").run();
+    expect((await taxi(1)).data.post.id).toBeGreaterThan(post.id);
+    expect((await api(2, "POST", `/posts/${post.id}/report`, { reason: "fake" })).status).toBe(200);
+  });
   it("raqam boshqa hisobga o'tsa, eski egasiga xabar boradi; qayta-qayta ulashish bazaga yozmaydi", async () => {
     await driver(1); await drain(); await contact(2, phoneOf(1)); await drain();
     expect(telegram.of("sendMessage", 1).at(-1)!.body.text).toContain("basqa Telegram akkauntına");
     const at = await one("SELECT phone_at FROM users WHERE id = 2"); clock(nowSec() + 60);
     await contact(2, phoneOf(1)); expect(await one("SELECT phone_at FROM users WHERE id = 2")).toBe(at);
     expect(telegram.calls.at(-1)!.body.text).toContain("qabıl etildi");
+  });
+});
+
+describe("vaqt almashsa", () => {
+  it("soatiga 5 ta e'lon: chegara aynan bir soatdan keyin ochiladi", async () => {
+    await driver(1); for (let i = 0; i < LIMITS.postsPerHour; i++) await op(1, (await taxi(1)).data.post.id, "close");
+    const back = (s: number) => sql("UPDATE posts SET created_at = ?", nowSec() - s).run();
+    await back(3500); expect(await taxi(1)).toMatchObject({ status: 429, data: { e: "rate_post" } }); await back(3700); expect((await taxi(1)).status).toBe(200);
+  });
+  it("kechagi hisob bugungi amal va profil o'zgarishini to'smaydi", async () => {
+    await driver(1); const { post } = (await taxi(1)).data, full = () => sql("UPDATE users SET ops_n = ?, ops_day = ? WHERE id = 1", LIMITS.changesPerDay, opsDay(nowSec()) - 1).run();
+    await full(); for (let i = 0; i < 2; i++) expect((await op(1, post.id, "take")).status).toBe(200);
+    await full(); for (const name of ["Ali", "Vali"]) expect((await api(1, "PATCH", "/me", { name })).status).toBe(200);
+    expect(await one("SELECT ops_n FROM users WHERE id = 1")).toBe(2);
   });
 });
 
@@ -245,6 +269,20 @@ describe("mashina almashsa", () => {
     await sql("UPDATE posts SET seats_total = 1 WHERE id = ?", post.id).run(); await car(2, "Nexia"); // o'rin o'zgarmadi
     expect((await boot(1)).mine[0]).toMatchObject({ total: 1, car: { brand: "Nexia" } });
   });
+  it("ism yoki mashina o'zgarsa, botdagi boshqaruv xabari ham yangilanadi", async () => {
+    await driver(1); await taxi(1); await drain(); telegram.calls = [];
+    await api(1, "PUT", "/vehicle", { type: "sedan", brand: "Cobalt", color: "white", plate: "95A001BC", seats: 3 }); await drain();
+    expect(telegram.of("editMessageText", 1).at(-1)?.body.text).toContain("3 orın");
+    await api(1, "PATCH", "/me", { alphabet: "cyr" }); await drain(); expect(telegram.of("editMessageText", 1).at(-1)!.body.text).toContain("3 орын");
+  });
+  it("e'lon yangilanmasa, mashina ham saqlanmaydi: qayta saqlansa, ikkalasi birga o'zgaradi", async () => {
+    await driver(1); await taxi(1); vi.spyOn(console, "error").mockImplementation(() => {});
+    const car = () => api(1, "PUT", "/vehicle", { type: "sedan", brand: "Nexia", color: "white", plate: "95A001BC", seats: 2 });
+    await sql("CREATE TRIGGER uzilish BEFORE UPDATE ON posts BEGIN SELECT RAISE(ABORT, 'uzildi'); END").run();
+    expect((await car()).status).toBe(500); expect((await boot(1)).me.vehicle).toMatchObject({ seats: 4, brand: "Cobalt" });
+    await sql("DROP TRIGGER uzilish").run(); expect((await car()).data.vehicle).toMatchObject({ seats: 2, brand: "Nexia" });
+    expect((await boot(1)).mine[0]).toMatchObject({ total: 2, free: 2, car: { brand: "Nexia" } });
+  });
 });
 
 describe("hisobni o'chirish va blok", () => {
@@ -268,6 +306,20 @@ describe("hisobni o'chirish va blok", () => {
     await api(2, "DELETE", "/me"); expect(await one("SELECT phone_kept FROM users WHERE id = 2")).toBeNull();
     await sql("UPDATE reports SET done = 0").run(); await cleanup(env, nowSec() + 29 * DAY); expect(await one("SELECT count(*) FROM users WHERE id = 1")).toBe(1);
     await cleanup(env, nowSec() + 31 * DAY); expect(await one("SELECT count(*) FROM users WHERE id = 1")).toBe(0);
+  });
+  it("raqamsiz qayta ochilgan hisob yana o'chirilsa, saqlangan raqam yo'qolmaydi", async () => {
+    await reported(); await api(1, "DELETE", "/me"); await api(1, "PATCH", "/me", { role: "driver" }); await api(1, "DELETE", "/me");
+    expect(await one<string>("SELECT phone_kept FROM users WHERE id = 1")).toBe(phoneOf(1));
+  });
+  it("saqlangan raqam adminning o'ziga o'tgan bo'lsa, u bloklanmaydi", async () => {
+    await reported(); await api(1, "DELETE", "/me"); await contact(ADMIN, phoneOf(1));
+    expect((await block(1)).status).toBe(403); expect(await one("SELECT count(*) FROM blocks")).toBe(0);
+  });
+  it("hisob qayta ochilsa ham, saqlangan raqam 30 kundan oshmaydi", async () => {
+    await reported(); await api(1, "DELETE", "/me"); await contact(1, "+998901112233");
+    const night = (d: number) => cleanup(env, Math.floor(nowSec() / DAY) * DAY + d * DAY + 23 * 3600), kept = () => one<string>("SELECT phone_kept FROM users WHERE id = 1");
+    await night(28); expect(await kept()).toBe(phoneOf(1)); await night(31); expect(await kept()).toBeNull();
+    expect((await boot(1)).me.phone).toBe("+998901112233");
   });
   it("bloklar ro'yxati: raqam alohida yechiladi, o'chgan hisobniki ham", async () => {
     await driver(1); await block(1);

@@ -114,7 +114,7 @@ export async function createPost(env: Env, uid: number, p: NewPost, now = nowSec
   const res = await db.batch([
     db.prepare(`UPDATE bot_messages SET want_rev = want_rev + 1 WHERE post_id IN (SELECT id FROM posts WHERE ${OPEN_OF} AND expires_at <= ?)`).bind(uid, now),
     // Muddati o'tgan, lekin cron hali yopmagan e'lon yangisiga to'sqinlik qilmasin
-    db.prepare(`UPDATE posts SET status = 'closed', close_reason = 'expired', rev = rev + 1 WHERE ${OPEN_OF} AND expires_at <= ? RETURNING id`).bind(uid, now),
+    db.prepare(`UPDATE posts SET status = 'closed', close_reason = 'expired', rev = rev + 1, updated_at = ? WHERE ${OPEN_OF} AND expires_at <= ? RETURNING id`).bind(now, uid, now),
     db.prepare(`INSERT INTO posts (owner_id, kind, from_district, from_stop, to_district, to_stop, price, depart_at,
         seats_total, seats_free, people, note, door, status, expires_at, created_at, updated_at, last_key)
       SELECT ?1, ?2, f.district_id, f.id, t.district_id, t.id, ?3, ?4, ?5, ?5, ?6, ?7, ?8, 'active', max(?9, coalesce(?4, 0)) + ${DURATION}, ?9, ?9, ?10

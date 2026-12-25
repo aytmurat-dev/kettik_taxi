@@ -39,6 +39,9 @@ export async function cleanup(env: Env, now = nowSec()) {
     db.prepare("DELETE FROM admin_log WHERE created_at < ?").bind(days(365)),
     // Raqam yangi egasiga o'tgan bo'lishi mumkin, Telegram ID esa muddatsiz bloklanadi
     db.prepare("DELETE FROM blocks WHERE value >= 'ph:' AND value < 'ph;' AND created_at < ?").bind(days(180)),
+    // Qayta ochilgan hisobda ham saqlangan raqam shikoyat bilan birga eskiradi
+    db.prepare(`UPDATE users SET phone_kept = NULL WHERE phone_kept IS NOT NULL
+      AND NOT EXISTS (SELECT 1 FROM posts y JOIN reports x ON x.post_id = y.id WHERE y.owner_id = users.id AND x.done = 0 AND x.created_at >= ?)`).bind(days(30)),
     // Ochib ko'rib, raqam bermay ketganlar
     db.prepare("DELETE FROM users WHERE id IN (SELECT id FROM users WHERE phone IS NULL AND deleted_at IS NULL AND created_at < ? AND NOT EXISTS (SELECT 1 FROM posts WHERE owner_id = users.id) LIMIT 100)").bind(days(90)),
   ] : [];

@@ -8,6 +8,7 @@ import { verifyInitData, type TgUser } from "./auth";
 import { botOn } from "./bot";
 import { ApiError, adminIds, body, hub, nowSec, type Env } from "./env";
 import { COUNT_DAY, LISTED, OPEN_OF, SELECT_POST, applyOp, closeWith, createPost, isOp, loadRows, opsDay, parseNewPost, publish, toMine, toPost, type Row } from "./posts";
+import { report } from "./usage";
 import { ACCUSED, SELECT_USER, alertAdmins, getUser, toMe, type UserRow } from "./users";
 
 export type Ctx = { Bindings: Env; Variables: { tg: TgUser; user: UserRow } };
@@ -104,21 +105,27 @@ api.patch("/me", calm, daily, async (c) => {
     const { rows, res } = await closeWith(c.env, u.id, "role", [write, meOf(c.env, u.id)]);
     me = res[1].results[0] as unknown as UserRow;
     await publish(c.env, rows);
+  } else if (name !== u.name || alphabet !== u.alphabet) {
+    const res = await c.env.DB.batch([write, ...touch(c.env, u.id), openOf(c.env, u.id), meOf(c.env, u.id)]);
+    me = res[4].results[0] as unknown as UserRow;
+    c.executionCtx.waitUntil(publish(c.env, res[3].results as unknown as Row[]));
   } else me = await saved(c.env, u.id, write);
-  if (name !== u.name || alphabet !== u.alphabet) c.executionCtx.waitUntil(touchPosts(c.env, u.id));
   return c.json(toMe(me));
 });
 
-/** Ism yoki mashina o'zgarsa, ochiq e'lonlar hamma joyda yangilanadi. `seats`: yangi o'rinlar soni, band o'rinlar saqlanadi */
-async function touchPosts(env: Env, uid: number, seats: number | null = null) {
-  const [, , r] = await env.DB.batch<Row>([
-    env.DB.prepare(`UPDATE posts SET rev = rev + 1, seats_free = iif(?1 AND kind <> 'pass', max(0, ?1 - seats_total + seats_free), seats_free),
-      seats_total = iif(?1 AND kind <> 'pass', ?1, seats_total) WHERE ${OPEN_OF.replace("?", "?2")}`).bind(seats, uid),
+/**
+ * Ism yoki mashina o'zgarsa, ochiq e'lonlar ham o'sha tranzaksiyada yangilanadi: biri yozilib, ikkinchisi eskicha qolmaydi.
+ * `seats`: mashinaning yangi o'rinlari, shuning uchun mashina yozilishidan oldin turadi. Band o'rinlar saqlanadi
+ */
+const touch = (env: Env, uid: number, seats: number | null = null) => {
+  const NEW = "kind <> 'pass' AND ?1 <> (SELECT seats FROM vehicles WHERE user_id = ?2)";
+  return [
+    env.DB.prepare(`UPDATE posts SET rev = rev + 1, seats_free = iif(${NEW}, max(0, ?1 - seats_total + seats_free), seats_free),
+      seats_total = iif(${NEW}, ?1, seats_total) WHERE ${OPEN_OF.replace("?", "?2")}`).bind(seats, uid),
     env.DB.prepare(`UPDATE bot_messages SET want_rev = want_rev + 1 WHERE post_id IN (SELECT id FROM posts WHERE ${OPEN_OF})`).bind(uid),
-    env.DB.prepare(`${SELECT_POST} WHERE ${OPEN_OF}`).bind(uid),
-  ]);
-  await publish(env, r.results);
-}
+  ];
+};
+const openOf = (env: Env, uid: number) => env.DB.prepare(`${SELECT_POST} WHERE ${OPEN_OF}`).bind(uid);
 
 api.put("/vehicle", calm, daily, async (c) => {
   const u = c.get("user"), b = await body(c.req);
@@ -126,12 +133,12 @@ api.put("/vehicle", calm, daily, async (c) => {
   const plate = typeof b.plate === "string" ? normPlate(b.plate) : null;
   if (!plate) throw new ApiError("plate");
   if (!(CAR_TYPES as readonly unknown[]).includes(type) || !color || !brand || seats < 1 || seats > LIMITS.maxSeats) throw new ApiError("bad");
-  const me = await saved(c.env, u.id, c.env.DB.prepare(`INSERT INTO vehicles (user_id, type, brand, color, plate, seats, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)
+  const res = await c.env.DB.batch([...touch(c.env, u.id, seats), c.env.DB.prepare(`INSERT INTO vehicles (user_id, type, brand, color, plate, seats, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT (user_id) DO UPDATE SET type = excluded.type, brand = excluded.brand, color = excluded.color, plate = excluded.plate, seats = excluded.seats`)
-    .bind(u.id, type, brand, color, plate, seats, now), c.env.DB.prepare(`UPDATE users SET ${COUNT_DAY} WHERE id = ?`).bind(day, day, u.id));
-  c.executionCtx.waitUntil(touchPosts(c.env, u.id, seats === u.seats ? null : seats));
-  if (plate !== u.plate) c.executionCtx.waitUntil(samePlate(c.env, u.id, plate, day));
-  return c.json(toMe(me));
+    .bind(u.id, type, brand, color, plate, seats, now), c.env.DB.prepare(`UPDATE users SET ${COUNT_DAY} WHERE id = ?`).bind(day, day, u.id), openOf(c.env, u.id), meOf(c.env, u.id)]);
+  c.executionCtx.waitUntil(publish(c.env, res[4].results as unknown as Row[]));
+  if (plate !== u.plate) c.executionCtx.waitUntil(samePlate(c.env, u.id, plate, day).catch((e) => report(c.env, "plate", e)));
+  return c.json(toMe(res[5].results[0] as unknown as UserRow));
 });
 
 /** Mashina tasdiqlanmaydi: bitta davlat raqami ikki hisobda bo'lsa, admin biladi. Bir odam haqida kuniga bir marta */
@@ -234,7 +241,7 @@ api.post("/posts/:id/report", async (c) => {
     db.prepare(`INSERT OR IGNORE INTO reports (post_id, reporter_id, reason, created_at) SELECT id, ?1, ?4, ?3 FROM posts
       WHERE id = ?2 AND owner_id <> ?1 AND (status <> 'closed' OR updated_at > ?3 - 2 * 86400) AND ${SENT} < ${LIMITS.reportsPerDay}`).bind(u.id, id, now, b.reason),
     // Raqamdan ikki kishi shikoyat qilsa, egasi keyingi e'londan oldin uni qayta tasdiqlaydi
-    db.prepare(`UPDATE users SET phone_at = 0 WHERE ?2 = 'phone' AND phone_at > 0 AND id = (SELECT owner_id FROM posts WHERE id = ?1)
+    db.prepare(`UPDATE users SET phone_at = 0 WHERE ?2 = 'phone' AND phone_at IS NOT 0 AND id = (SELECT owner_id FROM posts WHERE id = ?1)
       AND EXISTS (SELECT 1 FROM reports WHERE post_id = ?1 AND reporter_id = ?3 AND created_at = ?4) AND (SELECT count(*) FROM reports WHERE post_id = ?1 AND reason = 'phone') = 2`).bind(id, b.reason, u.id, now),
   ]);
   if (!r.meta.changes) {
