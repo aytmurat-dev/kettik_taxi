@@ -98,14 +98,14 @@ export const BOT = {
   phone_ok: "✅ Nomerińiz qabıl etildi. Qosımshaǵa qaytıń.",
   phone_foreign: "Bul basqa adamnıń nomeri. Qosımshadaǵı «Nomerdi jiberiw» túymesin basıń.",
   phone_blocked: "Bul nomer yamasa akkaunt bloklanǵan.",
-  now: "Házir, tolsa ketemen", now_p: "Házir", today: "Búgin", tomorrow: "Erteń", deal: "Kelisiledi", sum: "{n} swm",
+  now: "Házir, tolsa ketemen", now_p: "Házir", deal: "Kelisiledi", sum: "{n} swm",
   left_n: "{n} orın qaldı", full: "TOLDI", closed: "Jabıldı", people: "{n} adam",
   b_take: "+1 otırdı", b_free: "−1 tústi", b_depart: "Kettim", b_close: "Jabıw", b_extend: "Uzaytıw", b_full: "Toldı",
   b_found: "Taksi taptım", b_return: "Qaytaman", b_repeat: "Qayta daǵaza beriw",
   until: "{t} da jabıladı",
   ask_d: "⏳ Ele orın bar ma?\nDaǵazańız {t} da jabıladı.", ask_p: "⏳ Taksi ele kerek pe?\nDaǵazańız {t} da jabıladı.",
   expired: "Daǵaza waqtı tawsıldı hám jabıldı.",
-  a_free: "Bos orın: {n}", a_full: "Toldı", a_dup: "Qabıl etilgen", a_no: "Orın sanı ózgermedi", a_gone: "Daǵaza jabılǵan",
+  a_free: "Bos orın: {n}", a_full: "Toldı", a_no: "Orın sanı ózgermedi", a_gone: "Daǵaza jabılǵan",
   a_ext: "{t} ǵa shekem uzaytıldı", a_closed: "Daǵaza jabıldı",
 } as const;
 

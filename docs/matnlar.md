@@ -242,8 +242,6 @@ Bu fayl avtomatik yaratiladi (`npm run texts`). Matnni o'zgartirish uchun `share
 | phone_blocked | Bul nomer yamasa akkaunt bloklanǵan. | Бул номер ямаса аккаунт блокланған. |
 | now | Házir, tolsa ketemen | Ҳәзир, толса кетемен |
 | now_p | Házir | Ҳәзир |
-| today | Búgin | Бүгин |
-| tomorrow | Erteń | Ертең |
 | deal | Kelisiledi | Келисиледи |
 | sum | {n} swm | {n} сўм |
 | left_n | {n} orın qaldı | {n} орын қалды |
@@ -265,7 +263,6 @@ Bu fayl avtomatik yaratiladi (`npm run texts`). Matnni o'zgartirish uchun `share
 | expired | Daǵaza waqtı tawsıldı hám jabıldı. | Дағаза ўақты таўсылды ҳәм жабылды. |
 | a_free | Bos orın: {n} | Бос орын: {n} |
 | a_full | Toldı | Толды |
-| a_dup | Qabıl etilgen | Қабыл етилген |
 | a_no | Orın sanı ózgermedi | Орын саны өзгермеди |
 | a_gone | Daǵaza jabılǵan | Дағаза жабылған |
 | a_ext | {t} ǵa shekem uzaytıldı | {t} ға шекем узайтылды |

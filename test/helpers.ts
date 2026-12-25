@@ -21,7 +21,7 @@ export const telegram = {
     const c: Call = { method: u.split("/").pop()!, body: JSON.parse(String(init?.body ?? "{}")) };
     telegram.calls.push(c);
     const r = telegram.reply?.(c);
-    if (r) return Response.json(r);
+    if (r) return r instanceof Response ? r : Response.json(r);
     return Response.json({ ok: true, result: c.method === "sendMessage" ? { message_id: ++telegram.mid } : true });
   },
 };

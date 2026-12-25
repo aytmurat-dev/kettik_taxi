@@ -3,6 +3,7 @@ import { CAR_TYPES, LIMITS, REASONS, clean, int, normPlate } from "../shared/rul
 import { isMember, isRegistered, type Boot, type Places } from "../shared/types";
 import { admin } from "./admin";
 import { verifyInitData, type TgUser } from "./auth";
+import { botOn } from "./bot";
 import { ApiError, adminIds, body, hub, nowSec, type Env } from "./env";
 import { LISTED, OPEN_OF, SELECT_POST, applyOp, closeAllOf, createPost, isOp, loadRows, parseNewPost, publish, toMine, toPost, type Row } from "./posts";
 import { SELECT_USER, getUser, toMe, type UserRow } from "./users";
@@ -81,6 +82,7 @@ api.patch("/me", calm, async (c) => {
   const role = "role" in b ? b.role : u.role, alphabet = "alphabet" in b ? b.alphabet : u.alphabet;
   if (!name || !["passenger", "driver", null].includes(role as string | null) || !["lat", "cyr", null].includes(alphabet as string | null)) throw new ApiError("bad");
   const botOk = b.botOk === true ? 1 : u.bot_ok;
+  if (botOk > u.bot_ok) await botOn(c.env, u.id);
   // Rol almashsa, eski roldagi ochiq e'lonlar yopiladi
   if (u.role && role !== u.role) await publish(c.env, await closeAllOf(c.env, u.id, "role"));
   const me = await saved(c.env, u.id, c.env.DB.prepare("UPDATE users SET name = ?, role = ?, alphabet = ?, bot_ok = ?, deleted_at = NULL WHERE id = ?")
