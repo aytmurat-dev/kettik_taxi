@@ -13,7 +13,7 @@ Tumanlararo taksilarning bitta jonli ro'yxati, Telegram mini app. Bepul va notij
 | `shared/` | Umumiy turlar, qoidalar, vaqt (GMT+5), barcha matnlar (`texts.ts`) |
 | `worker/` | Server: `api.ts`, `bot.ts`, `hub.ts` (jonli ro'yxat), `sender.ts` (xabar navbati), `cron.ts`, `admin.ts`, `usage.ts` |
 | `app/` | Mini app (Preact) |
-| `migrations/` | D1 baza jadvallari |
+| `migrations/` | D1 baza jadvallari. Yangisi: `npx wrangler d1 migrations create DB <nom>`. Kompozit kalitli jadval `WITHOUT ROWID` bilan yaratiladi (yozish limiti uchun) |
 | `test/`, `scripts/` | Testlar, brauzer va yuklama sinovi, QR kod |
 
 ## Kompyuterda ishlatish
@@ -23,7 +23,7 @@ Node.js 22 kerak.
 ```sh
 npm ci
 npm run check    # turlar, yig'ish, 60 KB chegarasi, testlar
-npm run e2e      # ikki "telefon"da asosiy yo'l (Playwright kerak: npm i --no-save playwright)
+npm run e2e      # ikki "telefon"da asosiy yo'l (birinchi marta: npx playwright install chromium)
 npm run load     # 200 ta jonli ulanish
 ```
 

@@ -2,7 +2,7 @@ import { DurableObject } from "cloudflare:workers";
 import { LIMITS } from "../shared/rules";
 import { utcDay } from "../shared/time";
 import { nowSec, type Env } from "./env";
-import { loadRows } from "./posts";
+import { loadRows, moveGroup } from "./posts";
 import { askMessage, controlPost, expiredMessage, groupPost, loadPlaces, type PlaceMap } from "./render";
 import { message, tg, type TgResult } from "./telegram";
 
@@ -119,10 +119,7 @@ export class Sender extends DurableObject<Env> {
       if (/message is not modified/i.test(res.description)) return done(m.message_id);
       const later = (sec: number) => [db.prepare("UPDATE group_messages SET message_id = ?, next_at = ? WHERE post_id = ? AND chat_id = ?").bind(m.message_id, now + sec, ...key(m))];
       if (res.code === 429) { if (!m.is_group) await this.pause(res.retryAfter ?? 5); return later(res.retryAfter ?? 5); }
-      if (res.migrateTo) return [
-        db.prepare("UPDATE OR REPLACE groups SET chat_id = ? WHERE chat_id = ?").bind(res.migrateTo, m.chat_id),
-        db.prepare("UPDATE OR IGNORE group_messages SET chat_id = ?, message_id = NULL WHERE chat_id = ? AND want_rev > shown_rev").bind(res.migrateTo, m.chat_id),
-      ];
+      if (res.migrateTo) return moveGroup(this.env, m.chat_id, res.migrateTo);
       if (gone(res)) return [
         m.is_group ? db.prepare("UPDATE groups SET status = 'removed' WHERE chat_id = ?").bind(m.chat_id) : db.prepare("UPDATE users SET bot_ok = 0 WHERE id = ?").bind(m.chat_id),
         skip(m),

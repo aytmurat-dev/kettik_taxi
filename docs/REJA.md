@@ -67,7 +67,7 @@ To’lgan e’lon ro’yxatdan darhol tushadi, lekin haydovchi −1 bossa, mudda
 
 D1 yagona haqiqat manbai. Durable Object faol ro’yxatning nusxasini xotirada ushlaydi va o’zgarishlarni ochiq ekranlarga tarqatadi. U o’chib yonsa, ro’yxatni D1 dan qayta oladi, ma’lumot yo’qolmaydi.
 
-**Kod:** TypeScript, Hono (API), grammY (bot), Preact va Vite (mini app), Tailwind CSS (dizayn), Drizzle (D1 baza).
+**Kod:** TypeScript, Hono (API), grammY (bot), Preact va Vite (mini app), Tailwind CSS (dizayn), D1 baza oddiy SQL bilan.
 
 Bepul tarif sinov uchun yetadi. Quyidagi chegaralar kodda hisobga olinadi:
 
@@ -302,6 +302,8 @@ D1 bepul tarifda [kuniga 5 million qator o’qish va 100 000 qator yozish](https
 - [x] Xabarnomani profildan o’chirish mumkin
 
 ### Stage 4.4. Talab hisobi
+
+**2026-12-25: olib tashlandi.** Yangi dizaynda bu son yo’q, haydovchi yo’lovchilar ro’yxatining o’zini ko’radi.
 
 - [x] Haydovchiga “Kegeyliga hozir 6 kishi kutyapti” ko’rinishida
 - [x] E’lonlar soni emas, odamlar soni qo’shiladi

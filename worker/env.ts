@@ -5,6 +5,8 @@ export interface Env {
   DB: D1Database;
   HUB: DurableObjectNamespace<Hub>;
   SENDER: DurableObjectNamespace<Sender>;
+  /** Daqiqasiga 10 ta profil o'zgarishi (wrangler.jsonc) */
+  CALM: RateLimit;
   ENVIRONMENT: string;
   BOT_USERNAME: string;
   APP_URL: string;

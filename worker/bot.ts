@@ -5,7 +5,7 @@ import { timeOf } from "../shared/time";
 import type { Alphabet } from "../shared/types";
 import type { Env } from "./env";
 import { nowSec } from "./env";
-import { applyOp, isOp, publish } from "./posts";
+import { applyOp, isOp, moveGroup, publish } from "./posts";
 import { esc } from "./render";
 import { alertAdmins, setPhone } from "./users";
 
@@ -32,7 +32,7 @@ export function makeBot(env: Env, wait: (p: Promise<unknown>) => void) {
     }
   });
   bot.on("message:migrate_to_chat_id", async (ctx) => {
-    await env.DB.prepare("UPDATE OR REPLACE groups SET chat_id = ? WHERE chat_id = ?").bind(ctx.message.migrate_to_chat_id, ctx.chat.id).run();
+    await env.DB.batch(moveGroup(env, ctx.chat.id, ctx.message.migrate_to_chat_id));
   });
 
   const dm = bot.chatType("private");

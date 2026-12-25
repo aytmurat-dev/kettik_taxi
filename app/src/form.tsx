@@ -35,7 +35,7 @@ export function Form({ pre }: { pre: Prefill }) {
   const [v, setV] = useState(() => ends(start));
   const [plan, setPlan] = useState<"now" | "sched">(pre.kind ?? "now");
   const [day, setDay] = useState<"today" | "tomorrow">("tomorrow"), [time, setTime] = useState("07:30");
-  const [n, setN] = useState(Math.min(LIMITS.maxSeats, pre.people ?? 1)), [note, setNote] = useState(pre.note ?? "");
+  const [n, setN] = useState(Math.min(LIMITS.maxSeats, pre.people ?? 1)), [note, setNote] = useState(pre.note ?? ""), [hide, setHide] = useState(!!pre.hide);
   const [deal, setDeal] = useState(start.price === null), [sum, setSum] = useState(start.price ? String(start.price) : ""), [bad, setBad] = useState(false);
   const [side, setSide] = useState<"from" | "to" | null>(null), [opened, setOpened] = useState(v), [busy, setBusy] = useState(false);
   const leave = () => go({ name: S.mine.length || S.last ? "mine" : "list" });
@@ -58,7 +58,7 @@ export function Form({ pre }: { pre: Prefill }) {
     setBusy(true);
     const r = await run(() => call<{ post: MyPost; existing: boolean }>("POST", "/posts", {
       kind: driver ? plan : "pass", fromStop: v.fs, toStop: v.ts, door: v.door, date: at ? date : null, time: at ? time : null,
-      seats: S.me?.vehicle?.seats ?? 0, people: n || 1, price, note: note.trim(),
+      seats: S.me?.vehicle?.seats ?? 0, people: n || 1, price, note: note.trim(), hide,
     }));
     setBusy(false);
     if (!r) return;
@@ -118,7 +118,8 @@ export function Form({ pre }: { pre: Prefill }) {
           {n > 4 && <p class="mt-2.5 mb-1 text-[15px] leading-[1.35] text-dim">{t("cars_n", { n: Math.ceil(n / 4) })}</p>}
         </section>
         <section class={box}><label class="flex flex-col gap-1.5"><span class="pl-1.5 text-[17px] font-bold">{t("note")}</span><input class="min-h-[50px] w-full rounded-[14px] bg-bg px-3.5" maxLength={LIMITS.noteLen} placeholder={t("note_ph")} value={note} onInput={(e) => setNote(e.currentTarget.value)} /></label></section>
-        <p class="mx-1.5 text-[15px] leading-[1.35] text-dim">{t("phone_seen")}</p>
+        <section class="rounded-[20px] bg-card px-2.5 py-1.5"><Check on={hide} label={t("hide")} onSet={setHide} /></section>
+        <p class="mx-1.5 text-[15px] leading-[1.35] text-dim">{t(hide ? "hide_d" : "phone_seen")}</p>
       </>}
     </Page>
     <div class="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-card pt-3"><div class="safe-b mx-auto max-w-lg px-4"><Btn busy={busy} onClick={publish}>{t(busy ? "sending" : "publish")}</Btn></div></div>

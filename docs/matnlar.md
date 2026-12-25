@@ -143,6 +143,8 @@ Bu fayl avtomatik yaratiladi (`npm run texts`). Matnni o'zgartirish uchun `share
 | cars_n | Bir taksige 4 adam sıyadı. Keminde {n} taksi kerek boladı. | Бир таксиге 4 адам сыяды. Кеминде {n} такси керек болады. |
 | note | Túsindirme | Түсиндирме |
 | note_ph | Mısalı: júgim bar | Мысалы: жүгим бар |
+| hide | Nomerimdi jasırıw | Номеримди жасырыў |
+| hide_d | Aydawshı daǵazanı kóredi, biraq qońıraw ete almaydı. | Айдаўшы дағазаны көреди, бирақ қоңыраў ете алмайды. |
 | phone_seen | Nomerińizdi aydawshılar kóredi hám sizge qońıraw etedi. | Номериңизди айдаўшылар көреди ҳәм сизге қоңыраў етеди. |
 | publish | Daǵazanı shıǵarıw | Дағазаны шығарыў |
 | sending | Jiberilmekte | Жиберилмекте |
@@ -220,6 +222,7 @@ Bu fayl avtomatik yaratiladi (`npm run texts`). Matnni o'zgartirish uchun `share
 | e_server | Qátelik shıqtı. Qayta urınıń. | Қәтелик шықты. Қайта урының. |
 | e_gone | Bul daǵaza jabılǵan. | Бул дағаза жабылған. |
 | e_seats | Orın sanı ózgermedi. | Орын саны өзгермеди. |
+| e_rate | Júdá tez-tez ózgerttińiz. Bir minuttan keyin qayta urınıń. | Жүдә тез-тез өзгерттиңиз. Бир минуттан кейин қайта урының. |
 | e_rate_post | Bir saatta 5 daǵazadan artıq beriwge bolmaydı. | Бир саатта 5 дағазадан артық бериўге болмайды. |
 | e_rate_phone | Bir saatta 30 nomerden artıq ashıwǵa bolmaydı. | Бир саатта 30 номерден артық ашыўға болмайды. |
 | e_past | Bul waqıt ótip ketken. | Бул ўақыт өтип кеткен. |
@@ -273,7 +276,6 @@ Bu fayl avtomatik yaratiladi (`npm run texts`). Matnni o'zgartirish uchun `share
 | a_gone | Daǵaza jabılǵan | Дағаза жабылған |
 | a_ext | {t} ǵa shekem uzaytıldı | {t} ға шекем узайтылды |
 | a_closed | Daǵaza jabıldı | Дағаза жабылды |
-| a_err | Qátelik shıqtı, qayta urınıń | Қәтелик шықты, қайта урының |
 
 ## Admin
 

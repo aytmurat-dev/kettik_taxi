@@ -1,9 +1,9 @@
 import { DurableObject } from "cloudflare:workers";
-import type { ClientMsg, Demand, Post, Route, ServerMsg } from "../shared/types";
+import type { ClientMsg, Post, Route, ServerMsg } from "../shared/types";
 import { nowSec, type Env } from "./env";
 import { LISTED, SELECT_POST, toMine, toPost, type Row } from "./posts";
 
-interface Socket { u: number; driver: boolean; r: Route | null }
+interface Socket { u: number; r: Route | null }
 const MAX_LIST = 300;
 const matches = (r: Route, p: Post) => (r.fd === null || r.fd === p.fd) && (r.td === null || r.td === p.td);
 const ref = (v: unknown) => (typeof v === "number" && Number.isSafeInteger(v) ? v : null);
@@ -41,7 +41,7 @@ export class Hub extends DurableObject<Env> {
     if (!u || req.headers.get("upgrade") !== "websocket") return new Response(null, { status: 400 });
     const [client, server] = Object.values(new WebSocketPair());
     this.ctx.acceptWebSocket(server, [`u:${u}`]);
-    server.serializeAttachment({ u, driver: req.headers.get("x-role") === "driver", r: null } satisfies Socket);
+    server.serializeAttachment({ u, r: null } satisfies Socket);
     return new Response(null, { status: 101, webSocket: client, headers: { "sec-websocket-protocol": "kettik" } });
   }
 
@@ -59,7 +59,7 @@ export class Hub extends DurableObject<Env> {
     ws.serializeAttachment({ ...s, r });
     const now = nowSec();
     const list = [...this.posts.values()].filter((p) => p.exp > now && matches(r, p)).sort((a, b) => b.upd - a.upd).slice(0, MAX_LIST);
-    const msg: ServerMsg = { t: "snap", posts: list, demand: s.driver ? this.demand() : {}, now };
+    const msg: ServerMsg = { t: "snap", posts: list, now };
     if (typeof m.focus === "number") {
       const f = this.posts.get(m.focus);
       msg.focus = f && f.exp > now ? f : null;
@@ -70,13 +70,6 @@ export class Hub extends DurableObject<Env> {
   webSocketError() { /* ulanish o'zi yopiladi */ }
 
   private send(ws: WebSocket, m: ServerMsg) { try { ws.send(JSON.stringify(m)); } catch { /* yopilgan */ } }
-
-  /** Yo'nalish bo'yicha kutayotgan odamlar soni (e'lonlar emas) */
-  private demand(): Demand {
-    const d: Demand = {}, now = nowSec();
-    for (const p of this.posts.values()) if (p.kind === "pass" && p.exp > now) d[`${p.fd}-${p.td}`] = (d[`${p.fd}-${p.td}`] ?? 0) + p.people;
-    return d;
-  }
 
   async apply(rows: Row[]) {
     await this.ready();
@@ -100,14 +93,10 @@ export class Hub extends DurableObject<Env> {
     if (visible) this.posts.set(p.id, p); else this.posts.delete(p.id);
     if (!visible && !before && !force) return;
     const msg = JSON.stringify((visible ? { t: "up", p } : { t: "del", id: p.id }) satisfies ServerMsg);
-    const demand = p.kind === "pass" ? JSON.stringify({ t: "demand", d: this.demand() } satisfies ServerMsg) : null;
     for (const ws of this.ctx.getWebSockets()) {
       const s = ws.deserializeAttachment() as Socket;
-      if (!s.r) continue;
-      try {
-        if (matches(s.r, p)) ws.send(msg);
-        if (demand && s.driver) ws.send(demand);
-      } catch { /* yopilgan */ }
+      if (!s.r || !matches(s.r, p)) continue;
+      try { ws.send(msg); } catch { /* yopilgan */ }
     }
   }
 

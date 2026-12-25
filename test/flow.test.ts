@@ -76,6 +76,13 @@ describe("Faza 1: kirish va ro'yxatdan o'tish", () => {
     expect(b.me).toMatchObject({ phone: null, role: null, vehicle: null, name: "" });
     expect(b.mine).toHaveLength(0);
   });
+  it("profilni daqiqasiga 10 martadan ko'p o'zgartirib bo'lmaydi, boshqalarga ta'sir qilmaydi", async () => {
+    await driver(1); await passenger(2); // haydovchida 2 ta o'zgarish: rol va mashina
+    for (let i = 0; i < 8; i++) expect((await api(1, "PATCH", "/me", { name: `N${i}` })).status).toBe(200);
+    expect(await api(1, "PATCH", "/me", { name: "X" })).toMatchObject({ status: 429, data: { e: "rate" } });
+    expect((await boot(1)).me.name).toBe("N7");
+    expect((await api(2, "PATCH", "/me", { name: "Y" })).status).toBe(200);
+  });
 });
 
 describe("Faza 2: e'lonlar", () => {
@@ -170,6 +177,9 @@ describe("Faza 3: telefon raqami", () => {
   it("soatiga 30 ta", async () => {
     await driver(1); await passenger(2); const t = (await taxi(1)).data.post;
     await env.DB.batch(Array.from({ length: 30 }, (_, i) => env.DB.prepare("INSERT INTO phone_views VALUES (2, ?, ?)").bind(9000 + i, nowSec())));
+    expect(await api(2, "POST", `/posts/${t.id}/phone`)).toMatchObject({ status: 429, data: { e: "rate_phone" } });
+    // Hisobni o'chirib qayta kirish cheklovni noldan boshlamaydi
+    await api(2, "DELETE", "/me"); await passenger(2);
     expect(await api(2, "POST", `/posts/${t.id}/phone`)).toMatchObject({ status: 429, data: { e: "rate_phone" } });
   });
 });

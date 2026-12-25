@@ -1,4 +1,4 @@
-import { Hono } from "hono";
+import { Hono, type MiddlewareHandler } from "hono";
 import { CAR_TYPES, LIMITS, REASONS, clean, int, normPlate } from "../shared/rules";
 import { isMember, isRegistered, type Boot, type Places } from "../shared/types";
 import { admin } from "./admin";
@@ -63,9 +63,15 @@ api.use("*", async (c, next) => {
   await next();
 });
 
+/** Profilni o'zgartirish bir so'rovda bir necha qator yozadi: bitta odam kunlik yozish limitini tugata olmasin */
+const calm: MiddlewareHandler<Ctx> = async (c, next) => {
+  if (!(await c.env.CALM.limit({ key: String(c.get("user").id) })).success) throw new ApiError("rate", 429);
+  await next();
+};
+
 api.get("/me", (c) => c.json(toMe(c.get("user"))));
 
-api.patch("/me", async (c) => {
+api.patch("/me", calm, async (c) => {
   const u = c.get("user"), b = await body(c.req);
   const name = "name" in b ? clean(b.name, LIMITS.nameLen) : u.name || clean(c.get("tg").first_name, LIMITS.nameLen);
   const role = "role" in b ? b.role : u.role, alphabet = "alphabet" in b ? b.alphabet : u.alphabet;
@@ -89,7 +95,7 @@ async function touchPosts(env: Env, uid: number) {
   await publish(env, await loadRows(env, (r.results as { id: number }[]).map((x) => x.id)));
 }
 
-api.put("/vehicle", async (c) => {
+api.put("/vehicle", calm, async (c) => {
   const u = c.get("user"), b = await body(c.req);
   const type = String(b.type), color = clean(b.color, 24), brand = clean(b.brand, 30), seats = int(b.seats) ?? 0;
   const plate = normPlate(String(b.plate ?? ""));
@@ -102,12 +108,12 @@ api.put("/vehicle", async (c) => {
   return c.json(toMe((await getUser(c.env, u.id))!));
 });
 
-api.delete("/me", async (c) => {
+api.delete("/me", calm, async (c) => {
   const u = c.get("user"), now = nowSec();
   const rows = await closeAllOf(c.env, u.id, "deleted", now);
+  // phone_views qoladi (bir kundan keyin o'zi tozalanadi): aks holda hisobni o'chirib, soatlik cheklovni noldan boshlash mumkin
   await c.env.DB.batch([
     c.env.DB.prepare("DELETE FROM vehicles WHERE user_id = ?").bind(u.id),
-    c.env.DB.prepare("DELETE FROM phone_views WHERE user_id = ?").bind(u.id),
     c.env.DB.prepare("UPDATE posts SET note = '' WHERE owner_id = ? AND note <> ''").bind(u.id),
     c.env.DB.prepare("UPDATE users SET name = '', phone = NULL, role = NULL, alphabet = NULL, last_from = NULL, last_to = NULL, deleted_at = ? WHERE id = ?").bind(now, u.id),
   ]);
@@ -119,7 +125,7 @@ api.get("/live", (c) => {
   if (c.req.header("upgrade") !== "websocket") throw new ApiError("bad");
   const u = c.get("user");
   if (!isMember(toMe(u))) throw new ApiError("forbidden", 403);
-  return hub(c.env).fetch(new Request("https://hub/", { headers: { upgrade: "websocket", "x-user": String(u.id), "x-role": u.role! } }));
+  return hub(c.env).fetch(new Request("https://hub/", { headers: { upgrade: "websocket", "x-user": String(u.id) } }));
 });
 
 // Bundan keyingi hamma yo'l: ro'yxatdan to'liq o'tgan. Admin bo'limining o'z tekshiruvi bor.

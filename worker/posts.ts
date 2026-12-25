@@ -19,8 +19,8 @@ export const SELECT_POST = `SELECT p.id, p.owner_id, p.kind, p.from_district, p.
   p.updated_at, p.rev, p.last_key, u.name, u.alphabet, u.bot_ok, v.type, v.brand, v.color, v.plate
   FROM posts p JOIN users u ON u.id = p.owner_id LEFT JOIN vehicles v ON v.user_id = p.owner_id`;
 
-/** Ro'yxatda ko'rinadigan e'lon: ochiq va joyi bor */
-export const LISTED = "p.status = 'active' AND (p.kind = 'pass' OR p.seats_free > 0)";
+/** Ro'yxatda ko'rinadigan e'lon: ochiq va joyi bor. `<> 'closed'` ortiqcha emas: usiz qisman indeks ishlamaydi va jadval to'liq o'qiladi */
+export const LISTED = "p.status <> 'closed' AND p.status = 'active' AND (p.kind = 'pass' OR p.seats_free > 0)";
 
 export const toPost = (r: Row): Post => ({
   id: r.id, kind: r.kind, name: r.name,
@@ -47,6 +47,12 @@ export const loadRows = async (env: Env, ids: number[]) =>
   ids.length
     ? (await env.DB.prepare(`${SELECT_POST} WHERE p.id IN (SELECT value FROM json_each(?))`).bind(JSON.stringify(ids)).all<Row>()).results
     : [];
+
+/** Guruh superguruhga aylansa, ID si o'zgaradi. Eski xabarlarni tahrirlab bo'lmaydi: ochiq e'lonlar yangi ID ga qayta yuboriladi */
+export const moveGroup = (env: Env, from: number, to: number) => [
+  env.DB.prepare("UPDATE OR REPLACE groups SET chat_id = ? WHERE chat_id = ?").bind(to, from),
+  env.DB.prepare("UPDATE OR IGNORE group_messages SET chat_id = ?, message_id = NULL WHERE chat_id = ? AND post_id IN (SELECT id FROM posts WHERE status <> 'closed')").bind(to, from),
+];
 
 /** Ochiq e'lonlarni yopadi (rol almashganda, blok yoki hisob o'chirilganda) */
 export async function closeAllOf(env: Env, ownerId: number, reason: string, now = nowSec()): Promise<Row[]> {
@@ -95,7 +101,11 @@ export async function createPost(env: Env, uid: number, p: NewPost & { at: numbe
   const key = crypto.randomUUID();
   const db = env.DB;
   const open = db.prepare(`${SELECT_POST} WHERE p.owner_id = ? AND p.kind = ? AND p.status <> 'closed'`).bind(uid, p.kind);
+  // Yangi e'lon shu kalit bo'yicha topiladi; e'lon yozilmagan bo'lsa, navbatga ham hech narsa tushmaydi
+  const mine = "p.owner_id = ?1 AND p.last_key = ?2";
+  // Hammasi bitta tranzaksiyada: e'lon chiqib, bot va guruh xabari qolib ketmaydi
   const res = await db.batch([
+    db.prepare(`UPDATE group_messages SET want_rev = want_rev + 1 WHERE post_id IN (SELECT id FROM posts WHERE owner_id = ? AND status <> 'closed' AND expires_at <= ?)`).bind(uid, now),
     // Muddati o'tgan, lekin cron hali yopmagan e'lon yangisiga to'sqinlik qilmasin
     db.prepare(`UPDATE posts SET status = 'closed', close_reason = 'expired', rev = rev + 1 WHERE owner_id = ? AND status <> 'closed' AND expires_at <= ? RETURNING id`).bind(uid, now),
     db.prepare(`INSERT INTO posts (owner_id, kind, from_district, from_stop, to_district, to_stop, price, depart_at,
@@ -112,32 +122,23 @@ export async function createPost(env: Env, uid: number, p: NewPost & { at: numbe
     open,
     db.prepare(`SELECT count(*) AS n FROM posts WHERE owner_id = ? AND created_at > ? - 3600`).bind(uid, now),
     db.prepare(`SELECT count(*) AS n FROM stops s JOIN districts d ON d.id = s.district_id WHERE s.id IN (?, ?) AND s.hidden = 0 AND d.enabled = 1`).bind(p.fromStop, p.toStop),
+    // Bot chatidagi boshqaruv xabari
+    db.prepare(`INSERT OR IGNORE INTO group_messages (post_id, chat_id, is_group, want_rev)
+      SELECT p.id, u.id, 0, 1 FROM posts p JOIN users u ON u.id = p.owner_id WHERE ${mine} AND u.bot_ok = 1`).bind(uid, key),
+    db.prepare(`INSERT OR IGNORE INTO group_messages (post_id, chat_id, is_group, want_rev)
+      SELECT p.id, r.chat_id, 1, 1 FROM posts p JOIN group_routes r ON r.from_district = p.from_district AND r.to_district = p.to_district
+      JOIN groups g ON g.chat_id = r.chat_id WHERE ${mine} AND p.kind <> 'pass' AND g.status = 'active'`).bind(uid, key),
+    db.prepare(`UPDATE users SET last_from = p.from_district, last_to = p.to_district FROM posts p WHERE users.id = ?1 AND ${mine}`).bind(uid, key),
   ]);
-  const expired = (res[0].results as { id: number }[]).map((r) => r.id);
-  if (expired.length) {
-    await db.prepare(`UPDATE group_messages SET want_rev = want_rev + 1 WHERE post_id IN (SELECT value FROM json_each(?))`).bind(JSON.stringify(expired)).run();
-    await publish(env, await loadRows(env, expired));
-  }
-  const row = res[2].results[0] as unknown as Row | undefined;
+  const expired = (res[1].results as { id: number }[]).map((r) => r.id);
+  if (expired.length) await publish(env, await loadRows(env, expired));
+  const row = res[3].results[0] as unknown as Row | undefined;
   if (!row) {
-    if ((res[4].results[0] as { n: number }).n < 2) throw new ApiError("stop");
-    if ((res[3].results[0] as { n: number }).n >= LIMITS.postsPerHour) throw new ApiError("rate_post", 429);
+    if ((res[5].results[0] as { n: number }).n < 2) throw new ApiError("stop");
+    if ((res[4].results[0] as { n: number }).n >= LIMITS.postsPerHour) throw new ApiError("rate_post", 429);
     throw new ApiError("bad");
   }
-  if (row.last_key !== key) return { row, existing: true };
-
-  const after = [
-    // Bot chatidagi boshqaruv xabari
-    db.prepare(`INSERT OR IGNORE INTO group_messages (post_id, chat_id, is_group, want_rev) SELECT ?, id, 0, 1 FROM users WHERE id = ? AND bot_ok = 1`).bind(row.id, uid),
-    db.prepare(`UPDATE users SET last_from = ?, last_to = ? WHERE id = ?`).bind(row.from_district, row.to_district, uid),
-  ];
-  if (row.kind !== "pass") {
-    after.push(db.prepare(`INSERT OR IGNORE INTO group_messages (post_id, chat_id, is_group, want_rev)
-      SELECT ?, r.chat_id, 1, 1 FROM group_routes r JOIN groups g ON g.chat_id = r.chat_id
-      WHERE g.status = 'active' AND r.from_district = ? AND r.to_district = ?`).bind(row.id, row.from_district, row.to_district));
-  }
-  await db.batch(after);
-  return { row, existing: false };
+  return { row, existing: row.last_key !== key };
 }
 
 // ---------- E'lon ustidagi amallar ----------

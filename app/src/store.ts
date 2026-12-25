@@ -1,7 +1,7 @@
 import { useEffect, useReducer } from "preact/hooks";
 import { APP, placeName, priceText, tr, whenText, type AppKey } from "../../shared/texts";
 import { dateOf } from "../../shared/time";
-import type { Boot, ClientMsg, Me, MyPost, Op, Places, Post, ServerMsg } from "../../shared/types";
+import { freshMine, type Boot, type ClientMsg, type Me, type MyPost, type Op, type Places, type Post, type ServerMsg } from "../../shared/types";
 import { LIMITS } from "../../shared/rules";
 import { app, haptic, startLink, userKey } from "./tg";
 
@@ -10,7 +10,7 @@ export interface Ends { fd: number | null; fs: number | null; td: number | null;
 export interface Filter extends Ends { n: number }
 /** Haydovchi avval bergan yo'llar: formada bir bosishda tanlanadi. Faqat shu telefonda saqlanadi. */
 export interface Way { fs: number; ts: number; door: boolean; price: number | null }
-export type Prefill = { kind?: "now" | "sched"; fs?: number; ts?: number; price?: number | null; people?: number; note?: string; door?: boolean };
+export type Prefill = { kind?: "now" | "sched"; fs?: number; ts?: number; price?: number | null; people?: number; note?: string; hide?: boolean; door?: boolean };
 export type View = { name: "list" } | { name: "mine" } | { name: "me" } | { name: "admin" } | { name: "car"; next?: View } | { name: "bye"; p: MyPost } | { name: "form"; pre: Prefill };
 type Phase = "load" | "ready" | "outside" | "offline" | "blocked" | "limit" | "auth";
 
@@ -105,10 +105,13 @@ export async function run<T>(f: () => Promise<T>): Promise<T | undefined> {
 export async function boot() {
   const b = await call<Boot>("GET", `/boot?lv=${S.places?.v ?? 0}`, undefined, 2);
   const f = S.filter;
+  const mine = freshMine(b.mine, [...S.mine, S.last]);
   const first = !S.savedAt && f.fd === null && f.td === null;
   set({
-    me: b.me, mine: b.mine, last: b.last, places: b.places ?? S.places, admin: b.admin, bot: b.bot, duration: b.duration,
-    skew: b.now - Math.floor(Date.now() / 1000), phase: "ready", pending: [],
+    me: b.me, mine: mine.open, last: mine.closed ?? b.last, places: b.places ?? S.places, admin: b.admin, bot: b.bot, duration: b.duration,
+    skew: b.now - Math.floor(Date.now() / 1000), phase: "ready",
+    // Javobi hali kelmagan bosishlar qoladi, aks holda son bir zumga orqaga qaytadi
+    pending: S.pending.filter((x) => !b.mine.some((p) => p.key === x.key)),
     filter: first ? { ...f, fd: b.me.lastFrom, td: b.me.lastTo } : f,
   });
   return b;
@@ -116,7 +119,7 @@ export async function boot() {
 
 // ---------- Jonli ulanish ----------
 
-let ws: WebSocket | null = null, wanted = false, fails = 0, retry = 0, ping = 0, pongAt = 0, hideTimer = 0;
+let ws: WebSocket | null = null, wanted = false, fails = 0, retry = 0, ping = 0, pongAt = 0, hideTimer = 0, placesTimer = 0;
 let focusId: number | null = null, asked = "";
 const send = (m: ClientMsg) => ws?.readyState === 1 && ws.send(JSON.stringify(m));
 const near = (a: number | null, b: number) => a === null || a === b;
@@ -156,7 +159,7 @@ export function startLive(refresh = false) {
     clearInterval(ping); ws = null;
     if (S.live) set({ live: false });
     if (!wanted) return;
-    const wait = Math.min(30_000, 1000 * 2 ** fails++) * (0.8 + Math.random() * 0.4);
+    const wait = Math.min(120_000, 1000 * 2 ** fails++) * (0.8 + Math.random() * 0.4);
     // Qayta-qayta ulanmasa, sababini (limit, blok, eskirgan sessiya) bitta so'rov bilan bilib olamiz
     if (fails === 3) boot().catch(() => {});
     retry = window.setTimeout(() => startLive(true), wait);
@@ -192,7 +195,11 @@ function receive(m: ServerMsg) {
       set({ posts });
     }, 220);
   } else if (m.t === "mine") setMine(m.p);
-  else if (m.t === "places") boot().catch(() => {});
+  else if (m.t === "places") {
+    // Admin ketma-ket tahrirlaydi: hamma telefon har tahrirda emas, oxirgisidan keyin bir marta so'raydi
+    clearTimeout(placesTimer);
+    placesTimer = window.setTimeout(() => boot().catch(() => {}), 30_000 + Math.random() * 10_000);
+  }
   else if (m.t === "blocked") { stopLive(); set({ phase: "blocked" }); }
 }
 
@@ -254,7 +261,7 @@ export async function doOp(p: MyPost, op: Op): Promise<boolean> {
 }
 
 export const prefill = (p: Post, how: "repeat" | "return"): Prefill => ({
-  fs: how === "return" ? p.ts : p.fs, ts: how === "return" ? p.fs : p.ts, door: p.door, price: p.price, people: p.people || undefined, note: p.note,
+  fs: how === "return" ? p.ts : p.fs, ts: how === "return" ? p.fs : p.ts, door: p.door, price: p.price, people: p.people || undefined, note: p.note, hide: p.hide,
 });
 
 /** Bot xabaridagi yoki guruhdagi tugma orqali ochilgan bo'lsa */

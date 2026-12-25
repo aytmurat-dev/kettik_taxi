@@ -39,9 +39,14 @@ export async function initData(id: number, opt: { at?: number; token?: string; n
   return new URLSearchParams({ ...p, hash: [...new Uint8Array(sig)].map((b) => b.toString(16).padStart(2, "0")).join("") }).toString();
 }
 
+// Haqiqiy cheklov daqiqa bo'yicha sanaydi va testlar orasida nolga tushmaydi: shu yerda soxtasi, chegarasi bir xil
+const hits = new Map<string, number>();
+export const resetCalm = () => hits.clear();
+const CALM = { limit: async ({ key }: { key: string }) => { hits.set(key, (hits.get(key) ?? 0) + 1); return { success: hits.get(key)! <= 10 }; } };
+
 export async function request(req: Request) {
   const ctx = createExecutionContext();
-  const res = await worker.fetch!(req as never, env, ctx);
+  const res = await worker.fetch!(req as never, { ...env, CALM }, ctx);
   await waitOnExecutionContext(ctx);
   return res as Response;
 }

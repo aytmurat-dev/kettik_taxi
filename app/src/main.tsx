@@ -83,16 +83,17 @@ function App() {
 
 function connect() { if (S.me && isMember(S.me)) { startLive(); followLink(); } }
 
-let again = 0;
-/** Aloqa bo'lmasa saqlangan ro'yxat ko'rinib turadi va o'zi qayta urinadi */
-const offline = () => { set({ phase: "offline" }); clearTimeout(again); again = window.setTimeout(start, 10_000); };
+let again = 0, tries = 0;
+/** Aloqa bo'lmasa saqlangan ro'yxat ko'rinib turadi va o'zi qayta urinadi: 10 soniyadan 5 daqiqagacha, xato server limitini yeb qo'ymasin */
+const offline = () => { set({ phase: "offline" }); clearTimeout(again); again = window.setTimeout(start, Math.min(300_000, 10_000 * 2 ** tries++) * (0.8 + Math.random() * 0.4)); };
+addEventListener("online", () => { if (S.phase === "offline") void start(); });
 async function start() {
   clearTimeout(again);
   if (!S.me) set({ phase: "load" });
   if (!(await loadTelegram())) return insideTelegram ? offline() : set({ phase: "outside" });
   // Avval kirgan odamda profil va jonli ro'yxat bir vaqtda so'raladi
   if (S.me && isMember(S.me) && entered) connect();
-  try { await boot(); } catch (e) {
+  try { await boot(); tries = 0; } catch (e) {
     if (e instanceof ApiErr && !["blocked", "limit", "auth"].includes(e.code)) offline();
   }
 }

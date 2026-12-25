@@ -59,7 +59,7 @@ export const APP = {
   new_taxi: "Taksi daǵazası", new_pass: "Taksi kerek", my_ways: "Meniń jollarım", when: "Qashan", day: "Kún", hour: "Saat", minute: "Minut",
   price: "Baha", price_ph: "Mısalı: 20 000", price_need: "Bahanı jazıń yamasa «Kelisiledi»ni belgileń.",
   cars_n: "Bir taksige 4 adam sıyadı. Keminde {n} taksi kerek boladı.",
-  note: "Túsindirme", note_ph: "Mısalı: júgim bar", phone_seen: "Nomerińizdi aydawshılar kóredi hám sizge qońıraw etedi.",
+  note: "Túsindirme", note_ph: "Mısalı: júgim bar", hide: "Nomerimdi jasırıw", hide_d: "Aydawshı daǵazanı kóredi, biraq qońıraw ete almaydı.", phone_seen: "Nomerińizdi aydawshılar kóredi hám sizge qońıraw etedi.",
   publish: "Daǵazanı shıǵarıw", sending: "Jiberilmekte", published: "Daǵazańız dizimge shıqtı",
   // Mening e'lonim
   mine_t: "Meniń daǵazam", mine_none: "Bir minutta daǵaza beriń", new_ad: "Jańa daǵaza beriw",
@@ -86,7 +86,7 @@ export const APP = {
   auth_t: "Sessiya eskirgen", auth_d: "Qosımshanı jabıp, Telegramnan qayta ashıń.", auth_b: "Qosımshanı jabıw",
   e_auth: "Sessiya eskirgen. Qosımshanı Telegramnan qayta ashıń.", e_net: "Baylanıs joq. Qayta urınıń.", e_limit: "Xızmet 05:00 de tiklenedi.",
   e_bad: "Maǵlıwmat tolıq emes.", e_server: "Qátelik shıqtı. Qayta urınıń.", e_gone: "Bul daǵaza jabılǵan.",
-  e_seats: "Orın sanı ózgermedi.", e_rate_post: "Bir saatta 5 daǵazadan artıq beriwge bolmaydı.", e_rate_phone: "Bir saatta 30 nomerden artıq ashıwǵa bolmaydı.",
+  e_seats: "Orın sanı ózgermedi.", e_rate: "Júdá tez-tez ózgerttińiz. Bir minuttan keyin qayta urınıń.", e_rate_post: "Bir saatta 5 daǵazadan artıq beriwge bolmaydı.", e_rate_phone: "Bir saatta 30 nomerden artıq ashıwǵa bolmaydı.",
   e_past: "Bul waqıt ótip ketken.", e_same: "Eki tárepte bir bándirgi turıptı.", e_plate: "Nomer úlgisi: 95 A 123 BC",
   e_stop: "Bul bándirgi házir islemeydi.", e_open: "Sizde usınday ashıq daǵaza bar.", e_blocked: "Akkaunt bloklanǵan.",
   e_forbidden: "Ruqsat joq.", e_reported: "Siz shaǵım jibergensiz.", e_price: "Bahanı durıs jazıń.",
@@ -106,7 +106,7 @@ export const BOT = {
   ask_d: "⏳ Ele orın bar ma?\nDaǵazańız {t} da jabıladı.", ask_p: "⏳ Taksi ele kerek pe?\nDaǵazańız {t} da jabıladı.",
   expired: "Daǵaza waqtı tawsıldı hám jabıldı.",
   a_free: "Bos orın: {n}", a_full: "Toldı", a_dup: "Qabıl etilgen", a_no: "Orın sanı ózgermedi", a_gone: "Daǵaza jabılǵan",
-  a_ext: "{t} ǵa shekem uzaytıldı", a_closed: "Daǵaza jabıldı", a_err: "Qátelik shıqtı, qayta urınıń",
+  a_ext: "{t} ǵa shekem uzaytıldı", a_closed: "Daǵaza jabıldı",
 } as const;
 
 export const ADMIN = {

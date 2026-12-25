@@ -3,6 +3,7 @@ import { fitPlate, normPlate, showPhone, showPlate, showSum } from "../shared/ru
 import { ADMIN, APP, BOT, colorText, tr, whenText } from "../shared/texts";
 import { dateOf, timeOf, toTs } from "../shared/time";
 import { toCyr } from "../shared/translit";
+import { freshMine, type MyPost } from "../shared/types";
 
 describe("vaqt", () => {
   it("faqat Toshkent bo'yicha", () => {
@@ -40,6 +41,15 @@ describe("qoidalar", () => {
     expect(showSum(1250000)).toBe("1 250 000");
     expect(showPhone("+998901234567")).toBe("+998 90 123 45 67");
   });
+});
+describe("mening e'lonlarim", () => {
+  const p = (id: number, rev: number, free: number, status = "active") => ({ id, rev, free, status }) as MyPost;
+  it("kechikkan javob yangi sonni bosib ketmaydi", () => {
+    expect(freshMine([p(1, 3, 3)], [p(1, 4, 2), null]).open[0].free).toBe(2);
+    expect(freshMine([p(1, 5, 1)], [p(1, 4, 2), null]).open[0].free).toBe(1);
+  });
+  it("hozirgina yopilgan e'lon qayta ochilib qolmaydi", () =>
+    expect(freshMine([p(1, 3, 3), p(2, 1, 4)], [p(2, 1, 4), p(1, 4, 0, "closed")])).toMatchObject({ open: [{ id: 2 }], closed: { id: 1, rev: 4 } }));
 });
 describe("alifbo", () => {
   it("lotindan kirillga", () => {

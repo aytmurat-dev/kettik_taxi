@@ -38,15 +38,19 @@ export interface Boot {
 /** Yo'nalish filtri. Server faqat tuman bo'yicha saralaydi, qolgani telefonda. */
 export interface Route { fd: number | null; td: number | null }
 export type ClientMsg = { t: "sub"; r: Route; focus?: number };
-export type Demand = Record<string, number>;
 export type ServerMsg =
-  | { t: "snap"; posts: Post[]; demand: Demand; now: number; focus?: Post | null }
+  | { t: "snap"; posts: Post[]; now: number; focus?: Post | null }
   | { t: "up"; p: Post }
   | { t: "del"; id: number }
-  | { t: "demand"; d: Demand }
   | { t: "mine"; p: MyPost }
   | { t: "places" }
   | { t: "blocked" };
+
+/** Serverdan kelgan o'z e'lonlarim. Javob yo'ldaligida son o'zgargan bo'lsa, telefondagi yangiroq nusxa (`rev`) qoladi */
+export function freshMine(server: MyPost[], local: (MyPost | null)[]) {
+  const all = server.map((p) => local.find((x) => x?.id === p.id && x.rev > p.rev) ?? p);
+  return { open: all.filter((p) => p.status !== "closed"), closed: all.find((p) => p.status === "closed") };
+}
 
 /** Ro'yxatni ko'ra oladi. E'lon berish va raqam ochish uchun haydovchiga mashina ham kerak (isRegistered) */
 export const isMember = (m: Pick<Me, "alphabet" | "role" | "phone">) => !!(m.alphabet && m.phone && m.role);

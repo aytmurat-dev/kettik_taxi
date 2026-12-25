@@ -3,7 +3,7 @@ import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
 import { hub, nowSec, sender } from "../worker/env";
 import { cleanup, scheduled, tick } from "../worker/cron";
-import { applyOp, createPost, parseNewPost } from "../worker/posts";
+import { LISTED, applyOp, createPost, parseNewPost } from "../worker/posts";
 import { checkUsage } from "../worker/usage";
 import { ADMIN, admin, api, boot, clock, contact, drain, driver, hook, live, need, op, passenger, phoneOf, press, request, stops, taxi, telegram } from "./helpers";
 
@@ -38,11 +38,10 @@ describe("Faza 3: jonli ro'yxat", () => {
     const b = await live(1, undefined, { focus: post.id });
     expect((await b.wait("snap")).focus).toMatchObject({ id: post.id, free: 3 });
   });
-  it("haydovchiga odamlar soni (e'lonlar emas) boradi", async () => {
-    await driver(1); await passenger(2); await passenger(3);
-    const a = await live(1);
-    await need(2, { people: 2 }); await need(3, { people: 4 });
-    await a.wait("demand", (m) => m.d["1-2"] === 6);
+  it("bekat o'zgarsa ochiq ilovalar xabar oladi", async () => {
+    await passenger(2); const a = await live(2);
+    await api(ADMIN, "PATCH", "/admin/stops/1", { hidden: true });
+    await a.wait("places");
   });
   it("ro'yxatdan o'tmagan ulana olmaydi", async () => { await api(9, "GET", "/boot"); expect((await live(9)).status).toBe(403); });
   it("D1 dan chetda qolgan o'zgarish tenglashtiriladi", async () => {
@@ -171,6 +170,14 @@ describe("Faza 5: guruhlar va himoya", () => {
     await driver(2); await taxi(2); await drain();
     expect((await api(ADMIN, "GET", "/admin/groups")).data[0].status).toBe("removed");
   });
+  it("guruh superguruhga aylansa ochiq e'lon yangi ID ga o'tadi", async () => {
+    const N = -100900;
+    await group(); await driver(1); const { post } = (await taxi(1)).data; await drain();
+    await hook({ message: { message_id: 9, date: 1, chat: { id: G, type: "group", title: "Taksi" }, from: { id: 5, is_bot: false, first_name: "x" }, migrate_to_chat_id: N } });
+    await env.DB.prepare("UPDATE group_messages SET next_at = 0").run(); await op(1, post.id, "take"); await drain();
+    expect(telegram.of("sendMessage", N).at(-1)!.body.text).toContain("3 orın qaldı");
+    expect((await api(ADMIN, "GET", "/admin/groups")).data).toMatchObject([{ chatId: N, routes: [{ from: 1, to: 2 }, { from: 2, to: 1 }] }]);
+  });
   it("blok: ID va raqamga birga, ochiq e'lon yopiladi, ulanish uziladi", async () => {
     await driver(1); await passenger(2); const { post } = (await taxi(1)).data;
     const a = await live(1), b = await live(2);
@@ -237,7 +244,19 @@ describe("yozish byudjeti", () => {
     const now = nowSec(), e = { ...env, DB };
     const { row } = await createPost(e, 1, parseNewPost({ kind: "now", fromStop: 1, toStop: 3, seats: 4 }, now), now);
     console.log("yangi e'lon:", rows); expect(rows).toBeGreaterThan(3); expect(rows).toBeLessThanOrEqual(15);
+    // Bot va guruh xabari e'lon bilan bitta tranzaksiyada yoziladi: birinchi batch o'tsa, hammasi bor
+    expect((await env.DB.prepare("SELECT chat_id FROM group_messages WHERE post_id = ? ORDER BY chat_id").bind(row.id).all()).results).toEqual([{ chat_id: G }, { chat_id: 1 }]);
     rows = 0; await applyOp(e, 1, row.id, "take", "budget-key");
     console.log("+1:", rows); expect(rows).toBeLessThanOrEqual(7);
+  });
+  it("har daqiqalik tekshiruv va jonli ro'yxat yopilgan e'lonlarni o'qimaydi", async () => {
+    await driver(1);
+    await env.DB.prepare(`INSERT INTO posts (owner_id, kind, from_district, from_stop, to_district, to_stop, seats_total, seats_free, status, expires_at, created_at, updated_at)
+      WITH RECURSIVE c(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM c WHERE i < 500) SELECT 1, 'now', 1, 1, 2, 3, 4, 4, 'closed', i, i, i FROM c`).run();
+    let read = 0;
+    const DB = { prepare: (q: string) => env.DB.prepare(q), batch: async (l: D1PreparedStatement[]) => { const r = await env.DB.batch(l); for (const x of r) read += x.meta.rows_read; return r; } } as unknown as D1Database;
+    await tick({ ...env, DB });
+    console.log("cron o'qidi:", read); expect(read).toBeGreaterThan(0); expect(read).toBeLessThan(50);
+    expect((await env.DB.prepare(`SELECT id FROM posts p WHERE ${LISTED} AND p.expires_at > ?`).bind(nowSec()).all()).meta.rows_read).toBeLessThan(50);
   });
 });

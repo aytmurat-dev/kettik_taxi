@@ -15,6 +15,8 @@
   "d1_databases": [{ "binding": "DB", "database_name": "kettik-local", "database_id": "local", "migrations_dir": "migrations" }],
   "durable_objects": { "bindings": [{ "name": "HUB", "class_name": "Hub" }, { "name": "SENDER", "class_name": "Sender" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Hub", "Sender"] }],
+  // Bitta odamga daqiqasiga 10 ta profil o'zgarishi (worker/api.ts, calm)
+  "ratelimits": [{ "name": "CALM", "namespace_id": "1001", "simple": { "limit": 10, "period": 60 } }],
   "vars": { "ENVIRONMENT": "local", "BOT_USERNAME": "kettik_local_bot", "APP_URL": "http://localhost:8787", "ADMIN_IDS": "", "DO_HINT": "eeur" },
   "env": {
     "staging": {
@@ -23,6 +25,7 @@
       "triggers": { "crons": ["* * * * *"] },
       "d1_databases": [{ "binding": "DB", "database_name": "kettik-staging", "database_id": "983aa014-d505-454b-a319-3d345607aa4b", "migrations_dir": "migrations" }],
       "durable_objects": { "bindings": [{ "name": "HUB", "class_name": "Hub" }, { "name": "SENDER", "class_name": "Sender" }] },
+      "ratelimits": [{ "name": "CALM", "namespace_id": "1002", "simple": { "limit": 10, "period": 60 } }],
       "vars": { "ENVIRONMENT": "staging", "BOT_USERNAME": "kettik_taxi_test_bot", "APP_URL": "https://kettik-staging.kettik-taxi.workers.dev", "ADMIN_IDS": "8610042677", "DO_HINT": "eeur" }
     },
     "production": {
@@ -31,6 +34,7 @@
       "triggers": { "crons": ["* * * * *"] },
       "d1_databases": [{ "binding": "DB", "database_name": "kettik", "database_id": "PRODUCTION_DATABASE_ID", "migrations_dir": "migrations" }],
       "durable_objects": { "bindings": [{ "name": "HUB", "class_name": "Hub" }, { "name": "SENDER", "class_name": "Sender" }] },
+      "ratelimits": [{ "name": "CALM", "namespace_id": "1003", "simple": { "limit": 10, "period": 60 } }],
       "vars": { "ENVIRONMENT": "production", "BOT_USERNAME": "PRODUCTION_BOT_USERNAME", "APP_URL": "https://kettik.kettik-taxi.workers.dev", "ADMIN_IDS": "", "DO_HINT": "eeur" }
     }
   }
