@@ -54,9 +54,12 @@ describe("yo'nalish", () => {
     expect(endsOf(places, { fd: 1, td: 2 })).toEqual({ fd: 1, fs: 1, td: 2, ts: 3, door: false });
     expect(endsOf(places, { fd: 2, fs: 4, door: true })).toEqual({ fd: 2, fs: 4, td: null, ts: null, door: true });
   });
+  it("avvalgi e'londan faqat bekat kelsa, tumani topiladi", () => expect(endsOf(places, { fs: 1, ts: 4 })).toEqual({ fd: 1, fs: 1, td: 2, ts: 4, door: false }));
   it("yashirilgan bekat va tuman formaga tushmaydi", () => {
     expect(endsOf(places, { fs: 2, ts: 5 })).toEqual({ fd: null, fs: null, td: null, ts: null, door: false });
     expect(endsOf(places, { fd: 3, td: 1, ts: 2 })).toEqual({ fd: null, fs: null, td: 1, ts: 1, door: false });
+    const first = { ...places, stops: places.stops.map((x) => (x.id === 3 ? { ...x, off: 1 } : x)) } as Places;
+    expect(endsOf(first, { td: 2 })).toMatchObject({ td: 2, ts: 4 });
   });
   it("yashirilgan joy filtrdan tushadi, qolgani tegilmaydi", () => {
     const f = { ...EMPTY, fd: 1, fs: 1, td: 2, ts: 4, n: 3 };
