@@ -179,7 +179,8 @@ try {
   log("admin bo'limi");
   await s.api(ADMIN, "PATCH", "/me", { alphabet: "lat", role: "passenger", botOk: true }); await s.contact(ADMIN);
   const a = await phone(ADMIN), back = () => a.btn("Artqa").click(), open = async (k) => { await a.page.getByRole("button", { name: new RegExp(`^${k}`) }).click(); await a.page.getByRole("heading", { name: k, level: 1 }).waitFor(); await sleep(400); };
-  await nav(a, "Profil"); await a.btn("Admin bólimi").click(); await a.page.getByText("Búgingi daǵazalar").waitFor(); await sleep(400); await a.shot("31-admin");
+  await nav(a, "Profil"); await a.btn("Admin bólimi").click(); await a.page.getByText("Búgingi daǵazalar").waitFor(); await sleep(400);
+  await a.btn("Tezlikti ólshew").click(); await a.page.getByText(/Baza: \d+ ms, janlı baylanıs: \d+ ms/).waitFor(); await a.shot("31-admin");
   await open("Rayonlar"); await a.page.getByRole("button", { name: /^Nókis Oraylıq/ }).click(); await a.shot("32-rayonlar");
   await a.btn("Bándirgi qosıw").click(); await a.page.getByLabel("Latınsha").fill("Aeroport"); assert.equal(await a.page.getByLabel("Kirillshe").inputValue(), "Аеропорт"); await a.btn("Saqlaw").click(); await a.page.getByText("Аеропорт").waitFor(); await a.page.getByRole("dialog").waitFor({ state: "detached" }); await back();
   await p.page.reload(); // ochiq ilova yangi bekatni 30-40 soniyada o'zi oladi, sinov kutib turmaydi

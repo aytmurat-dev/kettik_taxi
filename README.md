@@ -110,13 +110,9 @@ Xatolar va limit haqida bot adminlarga o'zi yozadi. Lekin bot, cron yoki bazanin
 
 Baza hududi yaratilganda tanlanadi (`--location weur`, `eeur`, `apac`), jonli obyektniki `DO_HINT` bilan. Ikkalasi bir joyda bo'lsin. Obyekt hududi birinchi ishga tushganda belgilanadi va keyin o'zgarmaydi, shuning uchun sinovni birinchi foydalanuvchidan oldin o'tkazing.
 
-Nukusdagi internetda, admin hisobi bilan Telegram Web'da (brauzer) ilovani oching. F12 → Console, yuqoridagi ro'yxatdan ilovaning oynasini (`APP_URL`) tanlang va 3–5 marta bajaring. Kirish ma'lumotini nusxalash shart emas:
+Nukusdagi internetda ilovani admin hisobi bilan oching: Profil → Admin bólimi → «Tezlikti ólshew». 3–5 marta bosing.
 
-```js
-fetch("/api/admin/latency", { headers: { authorization: "tma " + Telegram.WebApp.initData } }).then((r) => r.json()).then(console.log)
-```
-
-Javob: `d1` (baza) va `hub` (jonli obyekt), millisekundda. Biri ikkinchisidan ancha katta bo'lsa, hududlar mos emas: baza hali bo'sh paytda uni boshqa `--location` bilan qayta yarating va `DO_HINT` ni moslang.
+Javobda so'rov tushgan Cloudflare nuqtasi, `DO_HINT`, baza va jonli obyekt vaqti (millisekund) chiqadi. Biri ikkinchisidan ancha katta bo'lsa, hududlar mos emas: baza hali bo'sh paytda uni boshqa `--location` bilan qayta yarating va `DO_HINT` ni moslang.
 
 ### Migratsiya yozish
 

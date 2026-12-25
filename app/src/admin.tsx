@@ -35,8 +35,12 @@ const MENU = ["reports", "posts", "users", "blocks", "places", "settings", "log"
 type Tab = (typeof MENU)[number];
 interface Stats { today: number; filled: number; drivers: number; users: number; reports: number; bot: number; pct: number; usage: ({ at: number } & Record<string, number>) | null; free: Record<string, number> }
 
+interface Speed { colo: string | null; hint: string; d1: number; hub: number }
+
 function Home({ onOpen }: { onOpen: (k: Tab) => void }) {
   const [s, , retry] = useLoad<Stats>("/stats");
+  const [speed, setSpeed] = useState<Speed | null>(null), [busy, setBusy] = useState(false);
+  const measure = async () => { setBusy(true); const r = await run(() => call<Speed>("GET", "/admin/latency")); if (r) setSpeed(r); setBusy(false); };
   const bar = (label: string, n: number, max: number) => {
     const p = Math.round((n / max) * 100);
     return <div><div class="flex justify-between gap-3"><span>{label}</span><b class="nums">{p}%</b></div><div role="progressbar" aria-label={label} aria-valuenow={p} aria-valuemin={0} aria-valuemax={100} class="mt-[5px] h-2.5 overflow-hidden rounded bg-track"><div class={`h-full rounded ${p >= 90 ? "bg-red" : p >= 70 ? "bg-taxi" : "bg-ink"}`} style={{ width: `${Math.min(100, p)}%` }} /></div></div>;
@@ -54,6 +58,9 @@ function Home({ onOpen }: { onOpen: (k: Tab) => void }) {
       <div class="flex flex-wrap items-baseline justify-between gap-x-3"><h2 class="text-lg font-black">{a("a_usage")}</h2>{s.usage && <span class="text-sm text-dim">{a("a_at", { t: timeOf(s.usage.at) })}</span>}</div>
       {s.usage ? (["req", "read", "write", "do"] as const).map((k) => bar(a(`a_u_${k}`), s.usage![k], s.free[k])) : <p class="text-dim">{a("a_u_none")}</p>}
       {bar(a("a_u_bot"), s.bot, LIMITS.botPerDay)}
+      {/* Baza va jonli obyekt hududi mosligi (README, «Hududni tanlash») */}
+      <Btn kind="plain" class={low} busy={busy} onClick={measure}>{a("a_speed")}</Btn>
+      {speed && <p role="status" class="nums text-center text-dim">{a("a_speed_r", { c: speed.colo ?? "?", h: speed.hint, d: speed.d1, l: speed.hub })}</p>}
     </Card>}
   </>;
 }

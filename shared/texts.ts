@@ -126,6 +126,7 @@ export const ADMIN = {
   a_today: "Búgingi daǵazalar", a_full: "Tolǵan taksiler", a_drivers: "Belsendi aydawshılar",
   a_usage: "Kúnlik limit", a_u_req: "Server sorawları", a_u_read: "Bazadan oqıw", a_u_write: "Bazaǵa jazıw", a_u_do: "Janlı baylanıs", a_u_bot: "Bot xabarları",
   a_u_none: "Statistika ele jalǵanbaǵan", a_at: "{t} da jańalanǵan",
+  a_speed: "Tezlikti ólshew", a_speed_r: "{c} → {h}. Baza: {d} ms, janlı baylanıs: {l} ms",
   a_find: "Telefon yamasa mashina nomeri", a_block: "Bloklaw", a_unblock: "Bloktan shıǵarıw", a_block_q: "{u} bloklansın ba?", a_block_d: "Ashıq daǵazaları jabıladı. Usı nomer hám Telegram akkauntı menen qosımshaǵa kire almaydı.", a_block_yes: "Awa, bloklaw",
   a_block_ok: "Bloklandı", a_unblock_ok: "Bloktan shıǵarıldı",
   a_blocked: "Bloklanǵan", a_open_n: "{n} ashıq daǵaza", a_rep_n: "{n} shaǵım", a_rep_of: "Usı adam haqqında: {n} shaǵım", a_done: "Kórildi",

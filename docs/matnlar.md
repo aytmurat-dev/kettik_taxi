@@ -320,6 +320,8 @@ Bu fayl avtomatik yaratiladi (`npm run texts`). Matnni o'zgartirish uchun `share
 | a_u_bot | Bot xabarları | Бот хабарлары |
 | a_u_none | Statistika ele jalǵanbaǵan | Статистика еле жалғанбаған |
 | a_at | {t} da jańalanǵan | {t} да жаңаланған |
+| a_speed | Tezlikti ólshew | Тезликти өлшеў |
+| a_speed_r | {c} → {h}. Baza: {d} ms, janlı baylanıs: {l} ms | {c} → {h}. База: {d} мс, жанлы байланыс: {l} мс |
 | a_find | Telefon yamasa mashina nomeri | Телефон ямаса машина номери |
 | a_block | Bloklaw | Блоклаў |
 | a_unblock | Bloktan shıǵarıw | Блоктан шығарыў |
