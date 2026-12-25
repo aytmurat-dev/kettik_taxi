@@ -1,8 +1,8 @@
 /** Telegram WebApp bilan ishlash. Skript fonda yuklanadi: saqlangan ro'yxat uni kutmaydi. */
 interface WebApp {
   initData: string;
-  initDataUnsafe: { user?: { allows_write_to_pm?: boolean }; start_param?: string };
-  colorScheme: "light" | "dark"; platform: string;
+  initDataUnsafe: { user?: { allows_write_to_pm?: boolean } };
+  colorScheme: "light" | "dark";
   ready(): void; expand(): void; close(): void;
   isVersionAtLeast(v: string): boolean;
   disableVerticalSwipes?(): void;
@@ -10,7 +10,7 @@ interface WebApp {
   requestWriteAccess(cb: (ok: boolean) => void): void;
   showConfirm(text: string, cb: (ok: boolean) => void): void;
   onEvent(e: string, cb: () => void): void;
-  BackButton: { show(): void; hide(): void; onClick(cb: () => void): void; offClick(cb: () => void): void };
+  BackButton: { show(): void; hide(): void; onClick(cb: () => void): void };
   HapticFeedback: { impactOccurred(s: string): void; notificationOccurred(s: string): void };
 }
 declare global { interface Window { Telegram?: { WebApp: WebApp } } }
