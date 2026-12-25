@@ -96,6 +96,7 @@ try {
   log("qayta ochish: tezlik va so'rovlar soni");
   const p2 = await p.ctx.newPage(); let api = 0;
   await p2.route("https://telegram.org/**", (r) => setTimeout(() => r.abort().catch(() => {}), 1500)); // Telegram skripti sekin, keyin umuman kelmaydi
+  await p2.route("**/api/**", (r) => r.abort()); // server ham: ro'yxat endi Telegram skriptini kutmaydi, aloqa yo'qligi alohida beriladi
   t0 = Date.now(); await p2.goto(p.url, { waitUntil: "commit" }); await seats({ page: p2 }, 1).waitFor(); const seen = Date.now() - t0; console.log(`  saqlangan ro'yxat: ${seen} ms`); assert.ok(seen < 1000);
   await p2.getByText("da saqlanǵan dizim").waitFor(); if (shots) await p2.screenshot({ path: `${shots}/17-aloqa-yoq.png` }); await p2.close();
   p.page.on("request", (r) => { if (r.url().includes("/api/")) api++; }); p.page.on("websocket", () => api++);

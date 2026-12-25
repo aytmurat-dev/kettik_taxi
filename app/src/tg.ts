@@ -19,11 +19,15 @@ export let app: WebApp | null = null;
 
 const hash = new URLSearchParams(location.hash.slice(1));
 const saved = () => { try { return JSON.parse(sessionStorage.getItem("__telegram__initParams") ?? "{}") as Record<string, string>; } catch { return {}; } };
-export const insideTelegram = !!(hash.get("tgWebAppData") || saved().tgWebAppData);
+/** SDK ham aynan shu qiymatni beradi, lekin uni kutish shart emas */
+export const initData = hash.get("tgWebAppData") || saved().tgWebAppData || "";
+export const insideTelegram = !!initData;
+/** Telegram'ning kutish ekranini SDK'ni kutmay yopadi */
+export const shown = () => { try { (window as { TelegramWebviewProxy?: { postEvent(e: string, d: string): void } }).TelegramWebviewProxy?.postEvent("web_app_ready", "{}"); } catch { /* SDK o'zi yopadi */ } };
 
 /** Bitta telefonda bir nechta Telegram hisobi bo'lishi mumkin: saqlangan ma'lumot har biriga alohida */
 export const userKey = (() => {
-  try { return String(JSON.parse(new URLSearchParams(hash.get("tgWebAppData") ?? saved().tgWebAppData ?? "").get("user") ?? "{}").id ?? 0); } catch { return "0"; }
+  try { return String(JSON.parse(new URLSearchParams(initData).get("user") ?? "{}").id ?? 0); } catch { return "0"; }
 })();
 
 /** Yorug' yoki qorong'i mavzu Telegram'niki. Skript yuklanguncha uni manzildan bilib olamiz: ekran miltillamaydi */
@@ -37,8 +41,10 @@ export function earlyTheme() {
   document.documentElement.toggleAttribute("data-dark", dark);
 }
 
-export function loadTelegram(): Promise<boolean> {
-  if (app) return Promise.resolve(true);
+let loading: Promise<boolean> | null = null;
+/** Bitta yuklash: parallel chaqiruvlar shuni kutadi, xatodan keyin qayta urinsa bo'ladi */
+export const loadTelegram = () => (loading ??= inject().then((ok) => { if (!ok) loading = null; return ok; }));
+function inject(): Promise<boolean> {
   return new Promise((done) => {
     const s = document.createElement("script");
     s.src = "https://telegram.org/js/telegram-web-app.js";
@@ -64,10 +70,13 @@ export const haptic = (k: "tap" | "ok" | "err") => {
 export const ask = (text: string) => new Promise<boolean>((r) => {
   if (app?.isVersionAtLeast("6.2")) app.showConfirm(text, r); else r(confirm(text));
 });
-const request = (name: "requestContact" | "requestWriteAccess") => new Promise<boolean>((r) => {
-  if (!app?.isVersionAtLeast("6.9")) return r(false);
-  try { app[name]((ok) => r(!!ok)); } catch { r(false); }
-});
+const request = async (name: "requestContact" | "requestWriteAccess") => {
+  await loadTelegram();
+  return new Promise<boolean>((r) => {
+    if (!app?.isVersionAtLeast("6.9")) return r(false);
+    try { app[name]((ok) => r(!!ok)); } catch { r(false); }
+  });
+};
 export const shareContact = () => request("requestContact");
 export const allowWrite = () => (app?.initDataUnsafe.user?.allows_write_to_pm ? Promise.resolve(true) : request("requestWriteAccess"));
 

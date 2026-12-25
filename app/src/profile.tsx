@@ -3,7 +3,7 @@ import { BRANDS, CAR_TYPES, COLORS, DEFAULT_SEATS, LIMITS, PAINT, PAINTS, fitPla
 import { bt, colorText } from "../../shared/texts";
 import type { Alphabet, Me, Role, Vehicle } from "../../shared/types";
 import { AdBadge } from "./mine";
-import { EMPTY, S, alpha, call, err, forget, go, openAds, restartLive, run, set, stopLive, t, toast, useStore, type View } from "./store";
+import { EMPTY, S, alpha, call, fail, forget, go, openAds, restartLive, run, set, stopLive, t, toast, useStore, type View } from "./store";
 import { allowWrite, haptic, shareContact } from "./tg";
 import { Brief, Btn, Card, Choice, Confirm, Flag, Full, Head, Icon, Loader, Logo, Page, Person, Sheet, Square, Stepper, Steps, Swatch, Title } from "./ui";
 
@@ -47,7 +47,7 @@ export function CarForm({ onDone }: { onDone: () => void }) {
   const [state, setState] = useState(/^\d\d \d/.test(old)), [region, setRegion] = useState(old.slice(0, 2) || "95"), [plate, setPlate] = useState(old.slice(3));
   const [seats, setSeats] = useState(v?.seats ?? DEFAULT_SEATS.sedan), [busy, setBusy] = useState(false);
   const save = async () => {
-    const fail = (c: string) => { haptic("err"); toast(err(c), true); }, ok = normPlate(region + plate);
+    const ok = normPlate(region + plate);
     if (!brand.trim() || !color) return fail("bad");
     if (!ok) return fail("plate");
     // Ro'yxatda yo'q markaning turi o'rinlar sonidan aniqlanadi
@@ -253,7 +253,7 @@ export function Profile({ onDelete }: { onDelete: () => void }) {
   const { me, admin } = useStore(), a = me!.alphabet ?? "lat", b = a === "lat" ? "cyr" : "lat", driver = me!.role === "driver";
   const [sheet, setSheet] = useState<"name" | "phone" | "role" | "delete" | null>(null), shut = () => setSheet(null);
   const other: Role = driver ? "passenger" : "driver";
-  const swapRole = async () => { if (await patchMe({ role: other })) { set({ mine: [] }); restartLive(); } };
+  const swapRole = async () => { if (await patchMe({ role: other })) { set({ mine: [], posts: new Map(), fresh: false }); restartLive(); } };
   const tile = "absolute grid place-items-center rounded-[7px] font-black leading-none";
   return (
     <Page class="gap-3! pt-4!">

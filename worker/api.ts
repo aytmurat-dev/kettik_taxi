@@ -4,7 +4,7 @@ import { isMember, isRegistered, type Boot, type Places } from "../shared/types"
 import { admin } from "./admin";
 import { verifyInitData, type TgUser } from "./auth";
 import { ApiError, adminIds, body, hub, nowSec, type Env } from "./env";
-import { LISTED, SELECT_POST, applyOp, closeAllOf, createPost, isOp, loadRows, parseNewPost, publish, toMine, toPost, type Row } from "./posts";
+import { LISTED, OPEN_OF, SELECT_POST, applyOp, closeAllOf, createPost, isOp, loadRows, parseNewPost, publish, toMine, toPost, type Row } from "./posts";
 import { SELECT_USER, getUser, toMe, type UserRow } from "./users";
 
 export type Ctx = { Bindings: Env; Variables: { tg: TgUser; user: UserRow } };
@@ -25,13 +25,18 @@ api.use("*", async (c, next) => {
   await next();
 });
 
+/** Profilni yozadi va yangi holatini qaytaradi: bitta so'rovda */
+const saved = async (env: Env, id: number, write: D1PreparedStatement) =>
+  (await env.DB.batch<UserRow>([write, env.DB.prepare(`${SELECT_USER} WHERE u.id = ?`).bind(id)]))[1].results[0];
+
 /** Ilova ochilganda bitta so'rov: profil, sozlamalar, e'lonlarim va (o'zgargan bo'lsa) bekatlar */
 api.get("/boot", async (c) => {
   const tg = c.get("tg"), db = c.env.DB, now = nowSec(), lv = Number(c.req.query("lv")) || 0;
-  const CHANGED = "(SELECT CAST(value AS INTEGER) FROM settings WHERE key = 'places_v') <> ?";
+  // EXISTS: versiya mos bo'lsa, jadvallar umuman o'qilmaydi
+  const CHANGED = "EXISTS (SELECT 1 FROM settings WHERE key = 'places_v' AND CAST(value AS INTEGER) <> ?)";
   const [u, mine, last, set, d, s, bl] = await db.batch([
     db.prepare(`${SELECT_USER} WHERE u.id = ?`).bind(tg.id),
-    db.prepare(`${SELECT_POST} WHERE p.owner_id = ? AND p.status <> 'closed' AND p.expires_at > ?`).bind(tg.id, now),
+    db.prepare(`${SELECT_POST} WHERE ${OPEN_OF} AND expires_at > ?`).bind(tg.id, now),
     db.prepare(`${SELECT_POST} WHERE p.id = (SELECT id FROM posts WHERE owner_id = ? AND status = 'closed' ORDER BY created_at DESC LIMIT 1)`).bind(tg.id),
     db.prepare("SELECT key, CAST(value AS INTEGER) AS v FROM settings WHERE key IN ('duration', 'warn', 'places_v')"),
     db.prepare(`SELECT id, name_lat AS lat, name_cyr AS cyr, CASE enabled WHEN 0 THEN 1 END AS off FROM districts WHERE ${CHANGED} ORDER BY sort, id`).bind(lv),
@@ -42,8 +47,7 @@ api.get("/boot", async (c) => {
   if (user?.blocked || bl.results.length) throw new ApiError("blocked", 403);
   if (!user) {
     const name = clean(tg.first_name, LIMITS.nameLen);
-    await db.prepare("INSERT OR IGNORE INTO users (id, name, bot_ok, created_at) VALUES (?, ?, ?, ?)").bind(tg.id, name, tg.allows_write_to_pm ? 1 : 0, now).run();
-    user = (await getUser(c.env, tg.id))!;
+    user = await saved(c.env, tg.id, db.prepare("INSERT OR IGNORE INTO users (id, name, bot_ok, created_at) VALUES (?, ?, ?, ?)").bind(tg.id, name, tg.allows_write_to_pm ? 1 : 0, now));
   } else if (!user.name && !user.deleted_at) user.name = clean(tg.first_name, LIMITS.nameLen);
   const sv = Object.fromEntries((set.results as { key: string; v: number }[]).map((x) => [x.key, x.v]));
   const strip = <T extends { off?: unknown }>(l: T[]) => l.map(({ off, ...r }) => (off ? { ...r, off: 1 } : r));
@@ -79,20 +83,20 @@ api.patch("/me", calm, async (c) => {
   const botOk = b.botOk === true ? 1 : u.bot_ok;
   // Rol almashsa, eski roldagi ochiq e'lonlar yopiladi
   if (u.role && role !== u.role) await publish(c.env, await closeAllOf(c.env, u.id, "role"));
-  await c.env.DB.prepare("UPDATE users SET name = ?, role = ?, alphabet = ?, bot_ok = ?, deleted_at = NULL WHERE id = ?")
-    .bind(name, role, alphabet, botOk, u.id).run();
+  const me = await saved(c.env, u.id, c.env.DB.prepare("UPDATE users SET name = ?, role = ?, alphabet = ?, bot_ok = ?, deleted_at = NULL WHERE id = ?")
+    .bind(name, role, alphabet, botOk, u.id));
   if (name !== u.name || alphabet !== u.alphabet) c.executionCtx.waitUntil(touchPosts(c.env, u.id));
-  return c.json(toMe((await getUser(c.env, u.id))!));
+  return c.json(toMe(me));
 });
 
 /** Ism yoki mashina o'zgarsa, ochiq e'lonlar hamma joyda yangilanadi */
 async function touchPosts(env: Env, uid: number) {
-  const open = "(SELECT id FROM posts WHERE owner_id = ? AND status <> 'closed')";
-  const [r] = await env.DB.batch([
-    env.DB.prepare("UPDATE posts SET rev = rev + 1 WHERE owner_id = ? AND status <> 'closed' RETURNING id").bind(uid),
-    env.DB.prepare(`UPDATE bot_messages SET want_rev = want_rev + 1 WHERE post_id IN ${open}`).bind(uid),
+  const [, , r] = await env.DB.batch<Row>([
+    env.DB.prepare(`UPDATE posts SET rev = rev + 1 WHERE ${OPEN_OF}`).bind(uid),
+    env.DB.prepare(`UPDATE bot_messages SET want_rev = want_rev + 1 WHERE post_id IN (SELECT id FROM posts WHERE ${OPEN_OF})`).bind(uid),
+    env.DB.prepare(`${SELECT_POST} WHERE ${OPEN_OF}`).bind(uid),
   ]);
-  await publish(env, await loadRows(env, (r.results as { id: number }[]).map((x) => x.id)));
+  await publish(env, r.results);
 }
 
 api.put("/vehicle", calm, async (c) => {
@@ -101,11 +105,11 @@ api.put("/vehicle", calm, async (c) => {
   const plate = normPlate(String(b.plate ?? ""));
   if (!plate) throw new ApiError("plate");
   if (!(CAR_TYPES as readonly string[]).includes(type) || !color || !brand || seats < 1 || seats > LIMITS.maxSeats) throw new ApiError("bad");
-  await c.env.DB.prepare(`INSERT INTO vehicles (user_id, type, brand, color, plate, seats) VALUES (?, ?, ?, ?, ?, ?)
+  const me = await saved(c.env, u.id, c.env.DB.prepare(`INSERT INTO vehicles (user_id, type, brand, color, plate, seats) VALUES (?, ?, ?, ?, ?, ?)
     ON CONFLICT (user_id) DO UPDATE SET type = excluded.type, brand = excluded.brand, color = excluded.color, plate = excluded.plate, seats = excluded.seats`)
-    .bind(u.id, type, brand, color, plate, seats).run();
+    .bind(u.id, type, brand, color, plate, seats));
   c.executionCtx.waitUntil(touchPosts(c.env, u.id));
-  return c.json(toMe((await getUser(c.env, u.id))!));
+  return c.json(toMe(me));
 });
 
 api.delete("/me", calm, async (c) => {
@@ -125,7 +129,7 @@ api.get("/live", (c) => {
   if (c.req.header("upgrade") !== "websocket") throw new ApiError("bad");
   const u = c.get("user");
   if (!isMember(toMe(u))) throw new ApiError("forbidden", 403);
-  return hub(c.env).fetch(new Request("https://hub/", { headers: { upgrade: "websocket", "x-user": String(u.id) } }));
+  return hub(c.env).fetch(new Request(`https://hub/?r=${encodeURIComponent(c.req.query("r") ?? "")}`, { headers: { upgrade: "websocket", "x-user": String(u.id) } }));
 });
 
 // Bundan keyingi hamma yo'l: ro'yxatdan to'liq o'tgan. Admin bo'limining o'z tekshiruvi bor.
@@ -141,7 +145,7 @@ api.post("/posts", async (c) => {
   const u = c.get("user"), p = parseNewPost(await body(c.req), nowSec());
   if ((p.kind === "pass") !== (u.role === "passenger")) throw new ApiError("forbidden", 403);
   const { row, existing } = await createPost(c.env, u.id, p);
-  if (!existing) await publish(c.env, [row]);
+  if (!existing) c.executionCtx.waitUntil(publish(c.env, [row]));
   return c.json({ post: toMine(row), existing });
 });
 
@@ -164,15 +168,19 @@ api.post("/posts/:id/op", async (c) => {
 /** Telefon raqami faqat shu yerda, ruxsat va soatlik cheklov tekshirilgach beriladi */
 api.post("/posts/:id/phone", async (c) => {
   const u = c.get("user"), id = postId(c.req.param("id")), now = nowSec(), db = c.env.DB;
-  const p = await db.prepare(`SELECT p.kind, p.owner_id, u.phone FROM posts p JOIN users u ON u.id = p.owner_id
-    WHERE p.id = ? AND ${LISTED} AND p.expires_at > ?`).bind(id, now).first<{ kind: string; owner_id: number; phone: string | null }>();
-  if (!p?.phone) throw new ApiError("gone", 404);
+  const FROM = `FROM posts p JOIN users u ON u.id = p.owner_id WHERE p.id = ?2 AND ${LISTED} AND p.expires_at > ?3 AND u.phone IS NOT NULL`;
   // Yo'lovchi raqamini boshqa yo'lovchi ko'rmaydi, haydovchi esa har doim ko'radi
-  if (p.kind === "pass" && u.role !== "driver" && p.owner_id !== u.id) throw new ApiError("forbidden", 403);
-  const r = await db.prepare(`INSERT INTO phone_views (user_id, post_id, created_at) SELECT ?1, ?2, ?3
-    WHERE (SELECT count(*) FROM phone_views WHERE user_id = ?1 AND created_at > ?3 - 3600 AND post_id <> ?2) < ${LIMITS.phonesPerHour}
-    ON CONFLICT (user_id, post_id) DO UPDATE SET created_at = excluded.created_at`).bind(u.id, id, now).run();
-  if (!r.meta.changes) throw new ApiError("rate_phone", 429);
+  const MAY = "(p.kind <> 'pass' OR p.owner_id = ?1 OR ?4 = 'driver')";
+  const [post, seen] = await db.batch([
+    db.prepare(`SELECT u.phone, ${MAY} AS ok ${FROM}`).bind(u.id, id, now, u.role),
+    db.prepare(`INSERT INTO phone_views (user_id, post_id, created_at) SELECT ?1, p.id, ?3 ${FROM} AND ${MAY}
+      AND (SELECT count(*) FROM phone_views WHERE user_id = ?1 AND created_at > ?3 - 3600 AND post_id <> ?2) < ${LIMITS.phonesPerHour}
+      ON CONFLICT (user_id, post_id) DO UPDATE SET created_at = excluded.created_at`).bind(u.id, id, now, u.role),
+  ]);
+  const p = post.results[0] as { phone: string; ok: number } | undefined;
+  if (!p) throw new ApiError("gone", 404);
+  if (!p.ok) throw new ApiError("forbidden", 403);
+  if (!seen.meta.changes) throw new ApiError("rate_phone", 429);
   return c.json({ phone: p.phone });
 });
 

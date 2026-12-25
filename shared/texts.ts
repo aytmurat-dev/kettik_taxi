@@ -49,9 +49,9 @@ export const APP = {
   all_taxi: "Barlıq taksilerdi kóriw", all_pass: "Barlıq jolawshılardı kóriw",
   need_taxi: "Maǵan taksi kerek", give_ad: "Daǵaza beriw",
   call: "Qońıraw etiw", copy: "Nusqa alıw", copied: "Nusqa alındı",
-  only_driver: "Jolawshı nomerin tek aydawshılar kóredi.", need_car: "Aldın mashinańızdı qosıń",
+  need_car: "Aldın mashinańızdı qosıń",
   gone: "Bul daǵaza jabılǵan", gone_taxi: "Taksi tolǵan yamasa ketip qalǵan. Dizimnen basqa taksini tańlań.", gone_pass: "Jolawshı taksi tapqan yamasa daǵazasın japqan. Dizimnen basqasın tańlań.",
-  see_taxi: "Taksilerdi kóriw", see_pass: "Jolawshılardı kóriw", mine_badge: "Sizdiki",
+  see_taxi: "Taksilerdi kóriw", see_pass: "Jolawshılardı kóriw",
   // Shikoyat
   report: "Shaǵım", report_t: "Ne boldı?", r_fake: "Jalǵan daǵaza", r_phone: "Nadurıs nomer", r_rude: "Qopallıq", r_other: "Basqa",
   report_send: "Shaǵım jiberiw", report_ok: "Shaǵım qabıl etildi",

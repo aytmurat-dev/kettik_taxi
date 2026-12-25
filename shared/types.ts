@@ -35,8 +35,10 @@ export interface Boot {
   admin: boolean; bot: string; now: number; duration: number; warn: number;
 }
 
-/** Yo'nalish filtri. Server faqat tuman bo'yicha saralaydi, qolgani telefonda. */
-export interface Route { fd: number | null; td: number | null }
+/** Jonli obuna. Server tuman va tur (`pass`: faqat yo'lovchilar yoki faqat taksilar) bo'yicha saralaydi, qolgani telefonda */
+export interface Route { fd: number | null; td: number | null; pass?: boolean }
+/** `a` obunasi `b` ga kerakli hamma e'lonni qamraydimi */
+export const covers = (a: Route, b: Route) => (a.fd === null || a.fd === b.fd) && (a.td === null || a.td === b.td) && (a.pass === undefined || a.pass === b.pass);
 export type ClientMsg = { t: "sub"; r: Route };
 export type ServerMsg =
   | { t: "snap"; posts: Post[]; now: number }

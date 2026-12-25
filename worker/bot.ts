@@ -24,8 +24,11 @@ export function makeBot(env: Env, wait: (p: Promise<unknown>) => void) {
 
   const dm = bot.chatType("private");
   dm.command("start", async (ctx) => {
-    const a = await alphabet(ctx.from.id);
-    await env.DB.prepare("UPDATE users SET bot_ok = 1 WHERE id = ? AND bot_ok = 0").bind(ctx.from.id).run();
+    const [u] = await env.DB.batch<{ alphabet: Alphabet | null }>([
+      env.DB.prepare("SELECT alphabet FROM users WHERE id = ?").bind(ctx.from.id),
+      env.DB.prepare("UPDATE users SET bot_ok = 1 WHERE id = ? AND bot_ok = 0").bind(ctx.from.id),
+    ]);
+    const a = u.results[0]?.alphabet ?? "lat";
     await ctx.reply(bt(a, "start"), { parse_mode: "HTML", reply_markup: new InlineKeyboard().webApp(bt(a, "b_app"), env.APP_URL) });
   });
   dm.on("message:contact", async (ctx) => {
@@ -43,11 +46,11 @@ export function makeBot(env: Env, wait: (p: Promise<unknown>) => void) {
 
   bot.on("callback_query:data", async (ctx) => {
     const [op, id, mark] = ctx.callbackQuery.data.split(":");
-    const a = await alphabet(ctx.from.id);
     if (!isOp(op) || !Number(id)) return void (await ctx.answerCallbackQuery());
     // Kalit xabardagi holatga bog'langan: bitta tugma ikki marta bosilsa, ikkinchisi o'tmaydi
     const { result, row } = await applyOp(env, ctx.from.id, Number(id), op, `b:${op}:${mark}`);
     if (row) wait(publish(env, [row]));
+    const a = row ? row.alphabet : await alphabet(ctx.from.id); // e'lon topilsa, egasi shu odamning o'zi
     const text = result === "gone" || !row ? bt(a, "a_gone")
       : result === "dup" ? bt(a, "a_dup")
       : result === "no" ? bt(a, "a_no")

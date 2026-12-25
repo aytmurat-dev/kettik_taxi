@@ -9,7 +9,7 @@ import { app } from "./tg";
 const stack: (() => void)[] = [];
 const onBack = () => stack.at(-1)?.();
 let bound = false;
-function syncBack() {
+export function syncBack() {
   if (!app?.isVersionAtLeast("6.1")) return;
   if (!bound) { app.BackButton.onClick(onBack); bound = true; }
   if (stack.length) app.BackButton.show(); else app.BackButton.hide();
@@ -183,8 +183,8 @@ export const RouteRows = ({ p }: { p: Trip }) => (
     ))}
   </div>
 );
-export const wayName = (p: Pick<Trip, "fd" | "td">, by = "→") => `${dName(p.fd)} ${by} ${dName(p.td)}`;
-export const wayStops = (p: Trip, by = "→") => (p.door ? t("door") : `${sName(p.fs)} ${by} ${sName(p.ts)}`);
+export const wayName = (p: Pick<Trip, "fd" | "td">) => `${dName(p.fd)} → ${dName(p.td)}`;
+export const wayStops = (p: Trip) => (p.door ? t("door") : `${sName(p.fs)} → ${sName(p.ts)}`);
 /** Oynalardagi e'lonning qisqa ko'rinishi */
 export const Brief = ({ p, extra }: { p: Post; extra?: ComponentChildren }) => (
   <section class="flex items-center justify-between gap-3 rounded-[20px] bg-card px-4 py-3.5"><div class="min-w-0"><div class="text-lg font-bold">{wayName(p)}</div><div class="text-[15px] text-dim">{wayStops(p)}{p.kind !== "pass" && ` · ${price(p.price)}`}</div></div>{extra}</section>

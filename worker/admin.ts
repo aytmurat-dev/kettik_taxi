@@ -24,10 +24,8 @@ const placesChanged = async (env: Env) => {
   await env.DB.prepare("UPDATE settings SET value = CAST(value AS INTEGER) + 1 WHERE key = 'places_v'").run();
   await hub(env).placesChanged();
 };
-const readUsage = async (env: Env) => {
-  const v = await env.DB.prepare("SELECT value FROM settings WHERE key = 'usage'").first<string>("value");
-  return v ? (JSON.parse(v) as Usage) : null;
-};
+const usageRow = (env: Env) => env.DB.prepare("SELECT value FROM settings WHERE key = 'usage'");
+const toUsage = (r: D1Result): Usage | null => { const x = r.results[0] as { value: string } | undefined; return x ? JSON.parse(x.value) : null; };
 // Ilova maydon nomlarini camelCase kutadi
 const DISTRICT = "id, name_lat AS lat, name_cyr AS cyr, sort, enabled";
 const STOP = "id, district_id AS districtId, name_lat AS lat, name_cyr AS cyr, sort, hidden";
@@ -36,13 +34,14 @@ const num = (v: string) => { const n = Number(v); if (!Number.isSafeInteger(n)) 
 // ---------- Orinlar ----------
 
 admin.get("/places", async (c) => {
-  const [d, s, open] = await Promise.all([
-    c.env.DB.prepare(`SELECT ${DISTRICT} FROM districts ORDER BY sort, id`).all().then((r) => r.results),
-    c.env.DB.prepare(`SELECT ${STOP} FROM stops ORDER BY sort, id`).all().then((r) => r.results),
+  const [d, s, open, us] = await c.env.DB.batch([
+    c.env.DB.prepare(`SELECT ${DISTRICT} FROM districts ORDER BY sort, id`),
+    c.env.DB.prepare(`SELECT ${STOP} FROM stops ORDER BY sort, id`),
     c.env.DB.prepare(`SELECT stop, count(*) AS n FROM (SELECT from_stop AS stop FROM posts WHERE status <> 'closed' AND expires_at > ?1
-      UNION ALL SELECT to_stop FROM posts WHERE status <> 'closed' AND expires_at > ?1) GROUP BY stop`).bind(nowSec()).all<{ stop: number; n: number }>(),
+      UNION ALL SELECT to_stop FROM posts WHERE status <> 'closed' AND expires_at > ?1) GROUP BY stop`).bind(nowSec()),
+    usageRow(c.env),
   ]);
-  return c.json({ districts: d, stops: s, open: Object.fromEntries(open.results.map((x) => [x.stop, x.n])), pct: maxPct(await readUsage(c.env), nowSec()) });
+  return c.json({ districts: d.results, stops: s.results, open: Object.fromEntries((open.results as { stop: number; n: number }[]).map((x) => [x.stop, x.n])), pct: maxPct(toUsage(us), nowSec()) });
 });
 
 const names = (b: Record<string, unknown>) => {
@@ -53,7 +52,7 @@ const names = (b: Record<string, unknown>) => {
 /** Tartib raqami: ro'yxatdagi id lar ketma-ketligi */
 const order = async (env: Env, table: "districts" | "stops", ids: unknown) => {
   if (!Array.isArray(ids) || !ids.length || ids.length > 500 || ids.some((x) => !Number.isSafeInteger(x))) throw new ApiError("bad");
-  await env.DB.prepare(`UPDATE ${table} SET sort = (SELECT key + 1 FROM json_each(?1) WHERE value = ${table}.id) WHERE id IN (SELECT value FROM json_each(?1))`).bind(JSON.stringify(ids)).run();
+  await env.DB.prepare(`UPDATE ${table} SET sort = j.key + 1 FROM json_each(?1) j WHERE ${table}.id = j.value AND ${table}.sort <> j.key + 1`).bind(JSON.stringify(ids)).run();
 };
 
 admin.put("/districts/order", async (c) => {
@@ -72,16 +71,16 @@ admin.patch("/districts/:id", async (c) => {
   await placesChanged(c.env);
   return c.json({ ok: true });
 });
-const districtName = async (env: Env, id: number) => (await env.DB.prepare("SELECT name_lat AS n FROM districts WHERE id = ?").bind(id).first<string>("n")) ?? "?";
 admin.post("/stops", async (c) => {
   const b = await body(c.req), n = names(b), d = int(b.district);
   const s = d && await c.env.DB.prepare(`INSERT INTO stops (district_id, name_lat, name_cyr, sort)
     SELECT ?1, ?2, ?3, (SELECT coalesce(max(sort), 0) + 1 FROM stops WHERE district_id = ?1) WHERE EXISTS (SELECT 1 FROM districts WHERE id = ?1)
-    RETURNING ${STOP}`).bind(d, n.lat, n.cyr).first<{ id: number }>();
+    RETURNING ${STOP}, (SELECT name_lat FROM districts WHERE id = district_id) AS district`).bind(d, n.lat, n.cyr).first<{ id: number; district: string }>();
   if (!s) throw new ApiError("bad");
-  await log(c.env, c.get("tg").id, "stop_new", `${await districtName(c.env, d!)}, ${n.lat}`);
+  await log(c.env, c.get("tg").id, "stop_new", `${s.district}, ${n.lat}`);
   await placesChanged(c.env);
-  return c.json(s);
+  const { district, ...stop } = s;
+  return c.json(stop);
 });
 admin.put("/stops/order", async (c) => {
   await order(c.env, "stops", (await body(c.req)).ids);
@@ -93,9 +92,9 @@ admin.patch("/stops/:id", async (c) => {
   const set: { lat?: string; cyr?: string; hidden?: number } = "lat" in b ? names(b) : {};
   if (typeof b.hidden === "boolean") set.hidden = b.hidden ? 1 : 0;
   if (!Object.keys(set).length) throw new ApiError("bad");
-  const s = await c.env.DB.prepare("UPDATE stops SET name_lat = coalesce(?, name_lat), name_cyr = coalesce(?, name_cyr), hidden = coalesce(?, hidden) WHERE id = ? RETURNING name_lat AS lat, district_id AS d")
-    .bind(set.lat ?? null, set.cyr ?? null, set.hidden ?? null, id).first<{ lat: string; d: number }>();
-  if (s) await log(c.env, c.get("tg").id, set.hidden === undefined ? "stop_edit" : set.hidden ? "stop_off" : "stop_on", `${await districtName(c.env, s.d)}, ${s.lat}`);
+  const s = await c.env.DB.prepare("UPDATE stops SET name_lat = coalesce(?, name_lat), name_cyr = coalesce(?, name_cyr), hidden = coalesce(?, hidden) WHERE id = ? RETURNING name_lat AS lat, (SELECT d.name_lat FROM districts d WHERE d.id = district_id) AS district")
+    .bind(set.lat ?? null, set.cyr ?? null, set.hidden ?? null, id).first<{ lat: string; district: string }>();
+  if (s) await log(c.env, c.get("tg").id, set.hidden === undefined ? "stop_edit" : set.hidden ? "stop_off" : "stop_on", `${s.district}, ${s.lat}`);
   await placesChanged(c.env);
   return c.json({ ok: true });
 });
@@ -104,19 +103,19 @@ admin.patch("/stops/:id", async (c) => {
 
 admin.get("/stats", async (c) => {
   const now = nowSec(), start = Date.parse(`${dateOf(now)}T00:00:00Z`) / 1000 - TZ;
-  const r = await c.env.DB.prepare(`SELECT
-    (SELECT count(*) FROM posts WHERE id > (SELECT coalesce(max(id), 0) - 3000 FROM posts) AND created_at >= ?1) AS today,
-    (SELECT count(*) FROM posts WHERE id > (SELECT coalesce(max(id), 0) - 3000 FROM posts) AND created_at >= ?1 AND kind <> 'pass' AND seats_free = 0) AS filled,
+  const [r, us] = await c.env.DB.batch([c.env.DB.prepare(`SELECT count(*) AS today, coalesce(sum(kind <> 'pass' AND seats_free = 0), 0) AS filled,
     (SELECT count(DISTINCT owner_id) FROM posts WHERE status <> 'closed' AND kind <> 'pass' AND expires_at > ?2) AS drivers,
     (SELECT count(*) FROM users WHERE phone IS NOT NULL) AS users,
     (SELECT count(*) FROM reports WHERE done = 0) AS reports,
-    coalesce((SELECT value FROM counters WHERE day = ?3 AND name = 'bot'), 0) AS bot`).bind(start, now, utcDay(now)).first();
-  const usage = await readUsage(c.env);
-  return c.json({ ...r, usage: usage?.day === utcDay(now) ? usage : null, free: FREE, pct: maxPct(usage, now) });
+    coalesce((SELECT value FROM counters WHERE day = ?3 AND name = 'bot'), 0) AS bot
+    FROM posts WHERE id > (SELECT coalesce(max(id), 0) - 3000 FROM posts) AND created_at >= ?1`).bind(start, now, utcDay(now)), usageRow(c.env)]);
+  const usage = toUsage(us);
+  return c.json({ ...(r.results[0] as object), usage: usage?.day === utcDay(now) ? usage : null, free: FREE, pct: maxPct(usage, now) });
 });
 
 admin.get("/posts", async (c) => {
-  const r = await c.env.DB.prepare(`${SELECT_POST} WHERE p.status <> 'closed' AND p.expires_at > ? ORDER BY p.id DESC LIMIT 200`).bind(nowSec()).all<Row>();
+  // `+`: tartib uchun id bo'yicha yurilsa, yopiq e'lonlar tarixi to'liq o'qiladi; ochiqlar indeksi bilan faqat keraklisi
+  const r = await c.env.DB.prepare(`${SELECT_POST} WHERE p.status <> 'closed' AND p.expires_at > ? ORDER BY +p.id DESC LIMIT 200`).bind(nowSec()).all<Row>();
   return c.json(r.results.map((x) => ({ ...toMine(x), owner: x.owner_id })));
 });
 

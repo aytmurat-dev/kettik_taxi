@@ -2,7 +2,7 @@ import { useState } from "preact/hooks";
 import { LIMITS, showSum } from "../../shared/rules";
 import { DAY, dateOf, toTs } from "../../shared/time";
 import type { MyPost } from "../../shared/types";
-import { S, call, dName, err, go, now, price as money, run, sName, set, setMine, t, toast, type Ends, type Prefill, type Way } from "./store";
+import { S, call, dName, err, fail, go, now, price as money, run, sName, set, setMine, t, toast, type Ends, type Prefill, type Way } from "./store";
 import { haptic } from "./tg";
 import { Btn, Check, Choice, EndsBox, Head, Icon, Page, Pick, PlaceGrid, Sheet, Stepper, swapped } from "./ui";
 
@@ -47,7 +47,6 @@ export function Form({ pre }: { pre: Prefill }) {
   const closePick = () => { setSide(null); if (driver && !same({ fs: opened.fs!, ts: opened.ts!, door: false, price: null }, v)) setPrice(ways.find((w) => same(w, v))?.price); };
 
   const publish = async () => {
-    const fail = (c: string) => { haptic("err"); toast(err(c), true); };
     if (!v.fs || !v.ts) return fail("bad");
     if (v.fs === v.ts || (v.door && v.fd === v.td)) return fail("same");
     const date = dateOf(now() + (day === "tomorrow" ? DAY : 0)), at = plan === "sched" ? toTs(date, time) : null;

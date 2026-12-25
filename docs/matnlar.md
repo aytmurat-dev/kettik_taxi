@@ -113,14 +113,12 @@ Bu fayl avtomatik yaratiladi (`npm run texts`). Matnni o'zgartirish uchun `share
 | call | Qońıraw etiw | Қоңыраў етиў |
 | copy | Nusqa alıw | Нусқа алыў |
 | copied | Nusqa alındı | Нусқа алынды |
-| only_driver | Jolawshı nomerin tek aydawshılar kóredi. | Жолаўшы номерин тек айдаўшылар көреди. |
 | need_car | Aldın mashinańızdı qosıń | Алдын машинаңызды қосың |
 | gone | Bul daǵaza jabılǵan | Бул дағаза жабылған |
 | gone_taxi | Taksi tolǵan yamasa ketip qalǵan. Dizimnen basqa taksini tańlań. | Такси толған ямаса кетип қалған. Дизимнен басқа таксини таңлаң. |
 | gone_pass | Jolawshı taksi tapqan yamasa daǵazasın japqan. Dizimnen basqasın tańlań. | Жолаўшы такси тапқан ямаса дағазасын жапқан. Дизимнен басқасын таңлаң. |
 | see_taxi | Taksilerdi kóriw | Таксилерди көриў |
 | see_pass | Jolawshılardı kóriw | Жолаўшыларды көриў |
-| mine_badge | Sizdiki | Сиздики |
 | report | Shaǵım | Шағым |
 | report_t | Ne boldı? | Не болды? |
 | r_fake | Jalǵan daǵaza | Жалған дағаза |

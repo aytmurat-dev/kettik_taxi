@@ -2,8 +2,7 @@ import { DurableObject } from "cloudflare:workers";
 import { LIMITS } from "../shared/rules";
 import { utcDay } from "../shared/time";
 import { nowSec, type Env } from "./env";
-import { loadRows } from "./posts";
-import { askMessage, controlPost, expiredMessage, loadPlaces, type PlaceMap } from "./render";
+import { askMessage, controlPost, expiredMessage, loadForBot } from "./render";
 import { message, tg, type TgResult } from "./telegram";
 
 const BATCH = 20; // bir ishga 50 ta tashqi so'rov chegarasidan ancha past
@@ -19,8 +18,6 @@ const gone = (r: TgResult) => !r.ok && (r.code === 403 || /chat not found|user i
  * tartib saqlanadi, bir xabar ikki marta ketmaydi.
  */
 export class Sender extends DurableObject<Env> {
-  private places: { at: number; map: PlaceMap } | null = null;
-
   /** Ish paydo bo'ldi: darhol boshlash */
   async kick() {
     const t = await this.ctx.storage.getAlarm();
@@ -33,38 +30,31 @@ export class Sender extends DurableObject<Env> {
     if (paused > now) return this.ctx.storage.setAlarm(paused * 1000);
     try {
       const m = await this.mirrors(now);
-      const { maxPrio, left } = await this.budget(now);
-      const n = await this.jobs(now, Math.min(BATCH - m, left), maxPrio);
-      const next = await this.nextDue(now, maxPrio);
-      if (next !== null) await this.ctx.storage.setAlarm(Math.max(Date.now() + (m + n ? 1000 : 5000), next * 1000));
+      let s = await this.state(now), n = 0;
+      if (s.next !== null && s.next <= now) {
+        n = await this.jobs(now, Math.min(BATCH - m, s.left), s.maxPrio);
+        if (n) s = await this.state(now);
+      }
+      if (s.next !== null) await this.ctx.storage.setAlarm(Math.max(Date.now() + (m + n ? 1000 : 5000), s.next * 1000));
     } catch (e) {
       console.error("sender", e);
       await this.ctx.storage.setAlarm(Date.now() + 60_000);
     }
   }
 
-  private async placeMap(now: number) {
-    if (!this.places || now - this.places.at > 60) this.places = { at: now, map: await loadPlaces(this.env) };
-    return this.places.map;
-  }
-  private async rows(ids: number[]) { return new Map((await loadRows(this.env, ids)).map((x) => [x.id, x])); }
   private async pause(sec: number) { await this.ctx.storage.put("paused", nowSec() + Math.min(Math.max(sec, 1), 3600)); }
   private count(n: number, now: number) {
     return this.env.DB.prepare(`INSERT INTO counters (day, name, value) VALUES (?, 'bot', ?) ON CONFLICT (day, name) DO UPDATE SET value = value + excluded.value`).bind(utcDay(now), n);
   }
 
-  /** Kunlik xabar byudjeti: qaysi muhimlikdagi xabarlar hali yuborilishi mumkin */
-  private async budget(now: number): Promise<{ maxPrio: number; left: number }> {
-    const r = await this.env.DB.prepare(`SELECT coalesce((SELECT value FROM counters WHERE day = ?1 AND name = 'bot'), 0) AS n`).bind(utcDay(now)).first<{ n: number }>();
-    const left = LIMITS.botPerDay - r!.n;
-    return left <= 0 ? { maxPrio: 0, left: BATCH } : { maxPrio: 2, left }; // byudjet tugasa faqat admin ogohlantirishlari
-  }
-
-  private async nextDue(now: number, maxPrio: number): Promise<number | null> {
-    const r = await this.env.DB.prepare(`SELECT min(t) AS t FROM (
-      SELECT min(not_before) AS t FROM outbox WHERE status = 'pending' AND expires_at > ? AND prio <= ?
-      UNION ALL SELECT min(next_at) FROM bot_messages WHERE want_rev > shown_rev)`).bind(now, maxPrio).first<{ t: number | null }>();
-    return r?.t ?? null;
+  /** Kunlik byudjet qoldig'i va eng yaqin ish vaqti, bitta so'rovda. Byudjet tugasa faqat admin ogohlantirishlari (prio 0) */
+  private async state(now: number): Promise<{ maxPrio: number; left: number; next: number | null }> {
+    const r = (await this.env.DB.prepare(`WITH b AS (SELECT ?1 - coalesce((SELECT value FROM counters WHERE day = ?2 AND name = 'bot'), 0) AS n)
+      SELECT n, (SELECT min(t) FROM (
+        SELECT min(not_before) AS t FROM outbox WHERE status = 'pending' AND expires_at > ?3 AND prio <= iif((SELECT n FROM b) > 0, 2, 0)
+        UNION ALL SELECT min(next_at) FROM bot_messages WHERE want_rev > shown_rev)) AS next FROM b`)
+      .bind(LIMITS.botPerDay, utcDay(now), now).first<{ n: number; next: number | null }>())!;
+    return r.n > 0 ? { maxPrio: 2, left: r.n, next: r.next } : { maxPrio: 0, left: BATCH, next: r.next };
   }
 
   // ---------- E'lonning Telegramdagi nusxalari ----------
@@ -74,8 +64,7 @@ export class Sender extends DurableObject<Env> {
     const take = (await db.prepare("SELECT post_id, chat_id, message_id FROM bot_messages WHERE want_rev > shown_rev AND next_at <= ? ORDER BY next_at LIMIT ?").bind(now, BATCH / 2).all<Mirror>()).results;
     if (!take.length) return 0;
 
-    const rows = await this.rows([...new Set(take.map((m) => m.post_id))]);
-    const places = await this.placeMap(now);
+    const { rows, places } = await loadForBot(this.env, take.map((m) => m.post_id));
     const key = (m: Mirror) => [m.post_id, m.chat_id] as const;
     const skip = (m: Mirror) => db.prepare("UPDATE bot_messages SET shown_rev = want_rev WHERE post_id = ? AND chat_id = ?").bind(...key(m));
 
@@ -119,8 +108,7 @@ export class Sender extends DurableObject<Env> {
     if (!jobs.length) return 0;
 
     const data = jobs.map((j) => ({ j, p: JSON.parse(j.payload) as { post?: number; exp?: number; text?: string } }));
-    const rows = await this.rows([...new Set(data.flatMap(({ p }) => p.post ?? []))]);
-    const places = await this.placeMap(now);
+    const { rows, places } = await loadForBot(this.env, data.flatMap(({ p }) => p.post ?? []));
     const dropped: number[] = [], failed: number[] = [], blocked: number[] = [];
     const retry: { id: number; at: number }[] = [];
     let sent = 0;

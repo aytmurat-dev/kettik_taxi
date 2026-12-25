@@ -22,6 +22,9 @@ export const SELECT_POST = `SELECT p.id, p.owner_id, p.kind, p.from_district, p.
 /** Ro'yxatda ko'rinadigan e'lon: ochiq va joyi bor. `<> 'closed'` ortiqcha emas: usiz qisman indeks ishlamaydi va jadval to'liq o'qiladi */
 export const LISTED = "p.status <> 'closed' AND p.status = 'active' AND (p.kind = 'pass' OR p.seats_free > 0)";
 
+/** Bir odamning ochiq e'lonlari. `kind` ro'yxati ortiqcha emas: usiz `posts_open` o'rniga uning butun tarixi o'qiladi */
+export const OPEN_OF = "owner_id = ? AND kind IN ('now', 'sched', 'pass') AND status <> 'closed'";
+
 export const toPost = (r: Row): Post => ({
   id: r.id, kind: r.kind, name: r.name,
   fd: r.from_district, fs: r.from_stop, td: r.to_district, ts: r.to_stop,
@@ -50,25 +53,27 @@ export const loadRows = async (env: Env, ids: number[]) =>
 
 /** Ochiq e'lonlarni yopadi (rol almashganda, blok yoki hisob o'chirilganda) */
 export async function closeAllOf(env: Env, ownerId: number, reason: string, now = nowSec()): Promise<Row[]> {
-  const [, , rows] = await env.DB.batch<Row>([
-    env.DB.prepare(`UPDATE bot_messages SET want_rev = want_rev + 1 WHERE post_id IN (SELECT id FROM posts WHERE owner_id = ? AND status <> 'closed')`).bind(ownerId),
-    env.DB.prepare(`UPDATE posts SET status = 'closed', close_reason = ?, rev = rev + 1, updated_at = ?, last_key = ?
-      WHERE owner_id = ? AND status <> 'closed'`).bind(reason, now, `all:${reason}:${now}`, ownerId),
-    env.DB.prepare(`${SELECT_POST} WHERE p.owner_id = ? AND p.last_key = ?`).bind(ownerId, `all:${reason}:${now}`),
+  const key = `all:${reason}:${now}`;
+  // Hammasi bitta tranzaksiyada: e'lon yopilib, tarqatiladigan qatorlarni o'qish yiqilib qolmaydi
+  const [open] = await env.DB.batch<Row>([
+    env.DB.prepare(`${SELECT_POST} WHERE ${OPEN_OF}`).bind(ownerId),
+    env.DB.prepare(`UPDATE bot_messages SET want_rev = want_rev + 1 WHERE post_id IN (SELECT id FROM posts WHERE ${OPEN_OF})`).bind(ownerId),
+    env.DB.prepare(`UPDATE posts SET status = 'closed', close_reason = ?, rev = rev + 1, updated_at = ?, last_key = ? WHERE ${OPEN_OF}`).bind(reason, now, key, ownerId),
   ]);
-  return rows.results;
+  return open.results.map((r) => ({ ...r, status: "closed", rev: r.rev + 1, updated_at: now, last_key: key }));
 }
 
 // ---------- E'lon berish ----------
 
 export interface NewPost {
   kind: PostKind; fromStop: number; toStop: number;
-  date: string | null; time: string | null;
   seats: number; price: number | null; people: number; note: string;
   /** Manzildan manzilga. Bekatlar bu holda faqat tumanni bildiradi va hech qayerda ko'rsatilmaydi */
   door: boolean;
+  /** Jo'nash vaqti (unix soniya) */
+  at: number | null;
 }
-export function parseNewPost(b: Record<string, unknown>, now: number): NewPost & { at: number | null } {
+export function parseNewPost(b: Record<string, unknown>, now: number): NewPost {
   const kind = b.kind as PostKind;
   const fromStop = int(b.fromStop), toStop = int(b.toStop);
   if (!["now", "sched", "pass"].includes(kind) || !fromStop || !toStop) throw new ApiError("bad");
@@ -86,22 +91,22 @@ export function parseNewPost(b: Record<string, unknown>, now: number): NewPost &
   const n = kind === "pass" ? people : seats;
   if (n < 1 || n > LIMITS.maxSeats) throw new ApiError("bad");
   return {
-    kind, fromStop, toStop, date, time, at, seats: kind === "pass" ? 0 : seats, people: kind === "pass" ? people : 0,
+    kind, fromStop, toStop, at, seats: kind === "pass" ? 0 : seats, people: kind === "pass" ? people : 0,
     price: kind === "pass" ? null : price, note: kind === "pass" ? clean(b.note, LIMITS.noteLen) : "", door: b.door === true,
   };
 }
 
-export async function createPost(env: Env, uid: number, p: NewPost & { at: number | null }, now = nowSec()): Promise<{ row: Row; existing: boolean }> {
+export async function createPost(env: Env, uid: number, p: NewPost, now = nowSec()): Promise<{ row: Row; existing: boolean }> {
   const key = crypto.randomUUID();
   const db = env.DB;
   const open = db.prepare(`${SELECT_POST} WHERE p.owner_id = ? AND p.kind = ? AND p.status <> 'closed'`).bind(uid, p.kind);
   // Yangi e'lon shu kalit bo'yicha topiladi; e'lon yozilmagan bo'lsa, navbatga ham hech narsa tushmaydi
-  const mine = "p.owner_id = ?1 AND p.last_key = ?2";
+  const mine = "p.owner_id = ?1 AND p.kind = ?3 AND p.status <> 'closed' AND p.last_key = ?2";
   // Hammasi bitta tranzaksiyada: e'lon chiqib, bot xabari qolib ketmaydi
   const res = await db.batch([
-    db.prepare(`UPDATE bot_messages SET want_rev = want_rev + 1 WHERE post_id IN (SELECT id FROM posts WHERE owner_id = ? AND status <> 'closed' AND expires_at <= ?)`).bind(uid, now),
+    db.prepare(`UPDATE bot_messages SET want_rev = want_rev + 1 WHERE post_id IN (SELECT id FROM posts WHERE ${OPEN_OF} AND expires_at <= ?)`).bind(uid, now),
     // Muddati o'tgan, lekin cron hali yopmagan e'lon yangisiga to'sqinlik qilmasin
-    db.prepare(`UPDATE posts SET status = 'closed', close_reason = 'expired', rev = rev + 1 WHERE owner_id = ? AND status <> 'closed' AND expires_at <= ? RETURNING id`).bind(uid, now),
+    db.prepare(`UPDATE posts SET status = 'closed', close_reason = 'expired', rev = rev + 1 WHERE ${OPEN_OF} AND expires_at <= ? RETURNING id`).bind(uid, now),
     db.prepare(`INSERT INTO posts (owner_id, kind, from_district, from_stop, to_district, to_stop, price, depart_at,
         seats_total, seats_free, people, note, door, status, expires_at, created_at, updated_at, last_key)
       SELECT ?1, ?2, f.district_id, f.id, t.district_id, t.id, ?3, ?4, ?5, ?5, ?6, ?7, ?8, 'active', max(?9, coalesce(?4, 0)) + ${DURATION}, ?9, ?9, ?10
@@ -118,8 +123,8 @@ export async function createPost(env: Env, uid: number, p: NewPost & { at: numbe
     db.prepare(`SELECT count(*) AS n FROM stops s JOIN districts d ON d.id = s.district_id WHERE s.id IN (?, ?) AND s.hidden = 0 AND d.enabled = 1`).bind(p.fromStop, p.toStop),
     // Bot chatidagi boshqaruv xabari
     db.prepare(`INSERT OR IGNORE INTO bot_messages (post_id, chat_id, want_rev)
-      SELECT p.id, u.id, 1 FROM posts p JOIN users u ON u.id = p.owner_id WHERE ${mine} AND u.bot_ok = 1`).bind(uid, key),
-    db.prepare(`UPDATE users SET last_from = p.from_district, last_to = p.to_district FROM posts p WHERE users.id = ?1 AND ${mine}`).bind(uid, key),
+      SELECT p.id, u.id, 1 FROM posts p JOIN users u ON u.id = p.owner_id WHERE ${mine} AND u.bot_ok = 1`).bind(uid, key, p.kind),
+    db.prepare(`UPDATE users SET last_from = p.from_district, last_to = p.to_district FROM posts p WHERE users.id = ?1 AND ${mine}`).bind(uid, key, p.kind),
   ]);
   const expired = (res[1].results as { id: number }[]).map((r) => r.id);
   if (expired.length) await publish(env, await loadRows(env, expired));

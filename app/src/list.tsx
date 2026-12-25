@@ -1,9 +1,10 @@
-import { useState } from "preact/hooks";
+import { Component } from "preact";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { REASONS, showPhone } from "../../shared/rules";
 import { colorText, type AppKey } from "../../shared/texts";
-import { timeOf } from "../../shared/time";
-import type { Post } from "../../shared/types";
-import { ApiErr, EMPTY, S, alpha, arrived, call, dName, err, go, leaving, newAd, now, price, run, sName, set, setFilter, t, toast, useStore, when, type Filter } from "./store";
+import { dateOf, timeOf } from "../../shared/time";
+import type { Places, Post } from "../../shared/types";
+import { EMPTY, S, alpha, arrived, call, codeOf, dName, fail, go, leaving, newAd, now, price, run, sName, set, setFilter, t, toast, useStore, when, type Filter } from "./store";
 import { copyText, haptic } from "./tg";
 import { Bar, Btn, Card, Choice, Empty, EndsBox, Icon, Loader, Page, PeopleBadge, Pick, PlaceGrid, Plate, RouteRows, SeatBadge, Sheet, Square, Swatch, btn, swapped } from "./ui";
 
@@ -70,9 +71,8 @@ export function CallBtn({ p, class: c = "h-[52px] w-[60px] rounded-[15px] max-[3
     if (S.me?.role === "driver" && !S.me.vehicle) { toast(t("need_car"), true); return go({ name: "car" }); }
     setBusy(true);
     try { set({ dial: { p, view: "call", phone: (await call<{ phone: string }>("POST", `/posts/${p.id}/phone`)).phone } }); } catch (e) {
-      const code = e instanceof ApiErr ? e.code : "server";
-      haptic("err");
-      if (code === "gone") set({ dial: { p, view: "gone", phone: "" } }); else toast(err(code), true);
+      const code = codeOf(e);
+      if (code !== "gone") fail(code); else { haptic("err"); set({ dial: { p, view: "gone", phone: "" } }); }
     }
     setBusy(false);
   };
@@ -85,23 +85,26 @@ export function Dial() {
     : d.view === "report" ? <ReportSheet p={d.p} onClose={shut} /> : <GoneSheet title={d.p.name || t("gone")} pass={d.p.kind === "pass"} onClose={shut} />;
 }
 
-export function PostCard({ p }: { p: Post }) {
-  const pass = p.kind === "pass", mine = S.mine.some((m) => m.id === p.id);
-  const locked = pass && S.me?.role !== "driver" ? "only_driver" : null;
-  const move = leaving.has(p.id) ? "a-gone" : arrived.has(p.id) ? "a-new" : "";
-  return (
-    <article class={`flex flex-col gap-[13px] rounded-[22px] bg-card p-4 ${move}`} onAnimationEnd={(e) => e.target === e.currentTarget && arrived.delete(p.id)}>
-      <div class="flex items-start justify-between gap-3">
-        <div class="min-w-0"><h3 class="text-[22px] font-black leading-[1.15] wrap-break-word">{p.name}</h3><div class="mt-0.5 text-[15px] text-dim">{stamp(p)}</div></div>
-        {pass ? <PeopleBadge n={p.people} /> : <div class="shrink-0 text-xl font-black whitespace-nowrap">{price(p.price)}</div>}
-      </div>
-      <div class="flex items-end justify-between gap-1"><RouteRows p={p} />{!pass && <SeatBadge n={p.free} />}</div>
-      {p.note && <p class="wrap-break-word">{p.note}</p>}
-      {pass
-        ? <div class="flex items-center justify-between gap-3 border-t border-line pt-[13px]"><span class={mine || locked ? "text-[15px] text-dim" : "text-[17px] font-bold"}>{t(mine ? "mine_badge" : locked ?? "call")}</span>{!mine && !locked && <CallBtn p={p} />}</div>
-        : <CarLine p={p} plate="text-base max-[350px]:text-[13px]">{!mine && <CallBtn p={p} />}</CarLine>}
-    </article>
-  );
+/** Faqat o'zi o'zgargan karta qayta chiziladi. `day`: kun yoki alifbo almashsa, hammasi */
+interface CardProps { p: Post; move: string; day: string; places: Places | null }
+export class PostCard extends Component<CardProps> {
+  shouldComponentUpdate(n: CardProps) { const o = this.props; return n.p !== o.p || n.move !== o.move || n.day !== o.day || n.places !== o.places; }
+  render({ p, move }: CardProps) {
+    const pass = p.kind === "pass";
+    return (
+      <article class={`flex flex-col gap-[13px] rounded-[22px] bg-card p-4 ${move}`}>
+        <div class="flex items-start justify-between gap-3">
+          <div class="min-w-0"><h3 class="text-[22px] font-black leading-[1.15] wrap-break-word">{p.name}</h3><div class="mt-0.5 text-[15px] text-dim">{stamp(p)}</div></div>
+          {pass ? <PeopleBadge n={p.people} /> : <div class="shrink-0 text-xl font-black whitespace-nowrap">{price(p.price)}</div>}
+        </div>
+        <div class="flex items-end justify-between gap-1"><RouteRows p={p} />{!pass && <SeatBadge n={p.free} />}</div>
+        {p.note && <p class="wrap-break-word">{p.note}</p>}
+        {pass
+          ? <div class="flex items-center justify-between gap-3 border-t border-line pt-[13px]"><span class="text-[17px] font-bold">{t("call")}</span><CallBtn p={p} /></div>
+          : <CarLine p={p} plate="text-base max-[350px]:text-[13px]"><CallBtn p={p} /></CarLine>}
+      </article>
+    );
+  }
 }
 
 // ---------- Filtr ----------
@@ -153,6 +156,14 @@ export function List({ notice }: { notice?: preact.ComponentChildren }) {
   const nm = (d: number | null) => (d === null ? t("any") : dName(d)), sm = (s: number | null) => (s ? sName(s) : t("any"));
   const line = f.fd === null && f.td === null ? t("all_routes") : `${nm(f.fd)} → ${nm(f.td)}`;
   const extra = [f.door ? t("door") : f.fs || f.ts ? `${sm(f.fs)} → ${sm(f.ts)}` : "", !pass && f.n > 1 ? t("people_n", { n: f.n }) : ""].filter(Boolean).join(" · ");
+  const [lim, setLim] = useState(20), end = useRef<HTMLDivElement>(null), more = shown.length > lim, day = dateOf(now()) + alpha();
+  // Kartalar 20 tadan chiziladi: oxiriga ikki ekran qolganda keyingisi qo'shiladi
+  useEffect(() => {
+    if (!more) return;
+    const o = new IntersectionObserver((e) => { if (e.at(-1)!.isIntersecting) setLim(lim + 20); }, { rootMargin: "1500px" });
+    o.observe(end.current!);
+    return () => o.disconnect();
+  }, [lim, more]);
   const wait = !fresh && !S.posts.size && !notice;
   return <>
     <Bar>
@@ -167,7 +178,8 @@ export function List({ notice }: { notice?: preact.ComponentChildren }) {
     <Page>
       {notice}
       <Choice fit label={t("when")} value={sched ? "sched" : "now"} onPick={(k) => setSched(k === "sched")} options={[["now", `${t("now")} (${some(false).length})`], ["sched", `${t("sched")} (${some(true).length})`]]} />
-      {shown.map((p) => <PostCard key={p.id} p={p} />)}
+      {shown.slice(0, lim).map((p) => <PostCard key={p.id} p={p} day={day} places={S.places} move={leaving.has(p.id) ? "a-gone" : arrived.has(p.id) ? "a-new" : ""} />)}
+      {more && <div ref={end} />}
       {!shown.length && (wait ? <Skeleton /> : (
         <Empty title={t(pass ? "empty_pass" : "empty_taxi")} text={notice || S.mine.length ? undefined : t(pass ? "empty_pass_d" : "empty_taxi_d")}>
           {!notice && !S.mine.length && <Btn icon="ad" onClick={() => newAd({ kind: sched ? "sched" : "now", fs: f.fs ?? undefined, ts: f.ts ?? undefined, door: f.door, people: f.n })}>{t(pass ? "give_ad" : "need_taxi")}</Btn>}

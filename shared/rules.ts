@@ -4,6 +4,7 @@ export const LIMITS = {
   phonesPerHour: 30,
   opsPerMinute: 20, // bitta e'longa: yozish limitini tugatib bo'lmasin
   botPerDay: 5000,
+  list: 300, // bitta obunaga yuboriladigan e'lonlar
   noteLen: 140,
   nameLen: 40,
   maxSeats: 20,

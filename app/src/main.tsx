@@ -9,8 +9,8 @@ import { Bye, Mine } from "./mine";
 import { Car, Profile, Register } from "./profile";
 import { ApiErr, S, boot, followLink, go, openAds, set, startLive, t, useStore } from "./store";
 import "./style.css";
-import { app, earlyTheme, insideTelegram, loadTelegram, userKey } from "./tg";
-import { Btn, Icon, Loader, Logo, Message, Square, btn } from "./ui";
+import { app, earlyTheme, insideTelegram, loadTelegram, shown, userKey } from "./tg";
+import { Btn, Icon, Loader, Logo, Message, Square, btn, syncBack } from "./ui";
 
 /** Admin bo'limi alohida fayl: oddiy foydalanuvchi uni yuklamaydi */
 function AdminLazy() {
@@ -90,7 +90,7 @@ addEventListener("online", () => { if (S.phase === "offline") void start(); });
 async function start() {
   clearTimeout(again);
   if (!S.me) set({ phase: "load" });
-  if (!(await loadTelegram())) return insideTelegram ? offline() : set({ phase: "outside" });
+  void loadTelegram().then(syncBack);
   // Avval kirgan odamda profil va jonli ro'yxat bir vaqtda so'raladi
   if (S.me && isMember(S.me) && entered) connect();
   try { await boot(); tries = 0; } catch (e) {
@@ -101,3 +101,4 @@ async function start() {
 earlyTheme();
 if (insideTelegram) void start(); else set({ phase: "outside" });
 render(<App />, document.getElementById("app")!);
+shown();

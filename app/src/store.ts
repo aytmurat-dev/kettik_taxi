@@ -1,9 +1,9 @@
-import { useEffect, useReducer } from "preact/hooks";
+import { useLayoutEffect, useReducer } from "preact/hooks";
 import { APP, placeName, priceText, tr, whenText, type AppKey } from "../../shared/texts";
 import { dateOf } from "../../shared/time";
-import { freshMine, type Boot, type ClientMsg, type Me, type MyPost, type Op, type Places, type Post, type ServerMsg } from "../../shared/types";
+import { covers, freshMine, type Boot, type ClientMsg, type Me, type MyPost, type Op, type Places, type Post, type Route, type ServerMsg } from "../../shared/types";
 import { LIMITS } from "../../shared/rules";
-import { app, haptic, startLink, userKey } from "./tg";
+import { haptic, initData, startLink, userKey } from "./tg";
 
 /** Yo'lning ikki uchi. `door`: manzildan manzilga, bekatlar ahamiyatsiz */
 export interface Ends { fd: number | null; fs: number | null; td: number | null; ts: number | null; door: boolean }
@@ -23,7 +23,7 @@ interface State {
 }
 export const EMPTY: Filter = { fd: null, fs: null, td: null, ts: null, door: false, n: 1 };
 const KEY = `kettik1:${userKey}`;
-export const forget = () => { clearTimeout(saveTimer); localStorage.removeItem(KEY); };
+export const forget = () => { clearTimeout(saveTimer); saveTimer = 0; localStorage.removeItem(KEY); };
 
 function restore(): Partial<State> {
   try {
@@ -39,19 +39,22 @@ export const S: State = {
 
 const subs = new Set<() => void>();
 let saveTimer = 0;
+function save() {
+  clearTimeout(saveTimer); saveTimer = 0;
+  const { me, mine, last, places, admin, bot, duration, skew, filter, ways, savedAt } = S;
+  const posts = [...S.posts.values()].sort((a, b) => b.upd - a.upd).slice(0, 100);
+  try { localStorage.setItem(KEY, JSON.stringify({ me, mine, last, places, admin, bot, duration, skew, filter, ways, savedAt, posts })); } catch { /* joy yo'q */ }
+}
 export function set(p: Partial<State>) {
   Object.assign(S, p);
   subs.forEach((f) => f());
   // Oxirgi ko'rilgan ro'yxat telefonda saqlanadi: keyingi safar darhol chiqadi
-  clearTimeout(saveTimer);
-  saveTimer = window.setTimeout(() => {
-    const { me, mine, last, places, admin, bot, duration, skew, filter, ways, posts, savedAt } = S;
-    try { localStorage.setItem(KEY, JSON.stringify({ me, mine, last, places, admin, bot, duration, skew, filter, ways, savedAt, posts: [...posts.values()].slice(0, 100) })); } catch { /* joy yo'q */ }
-  }, 400);
+  saveTimer ||= window.setTimeout(save, 400);
 }
 export function useStore() {
   const [, go] = useReducer((n: number) => n + 1, 0);
-  useEffect(() => { const f = () => go(0); subs.add(f); return () => void subs.delete(f); }, []);
+  // Layout: obuna chizish bilan birga ochiladi. useEffect kechroq ishlaydi va undan oldin kelgan server javobi ekranga chiqmay qolardi
+  useLayoutEffect(() => { const f = () => go(0); subs.add(f); return () => void subs.delete(f); }, []);
   return S;
 }
 
@@ -84,7 +87,7 @@ export async function call<T>(method: string, path: string, body?: unknown, trie
   try {
     res = await fetch(`/api${path}`, {
       method, signal: AbortSignal.timeout?.(15_000),
-      headers: { authorization: `tma ${app?.initData ?? ""}`, ...(body === undefined ? {} : { "content-type": "application/json" }) },
+      headers: { authorization: `tma ${initData}`, ...(body === undefined ? {} : { "content-type": "application/json" }) },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   } catch {
@@ -98,8 +101,10 @@ export async function call<T>(method: string, path: string, body?: unknown, trie
   if (code === "blocked" || code === "limit" || code === "auth") { stopLive(); set({ phase: code }); }
   throw new ApiErr(code);
 }
+export const codeOf = (e: unknown) => (e instanceof ApiErr ? e.code : "server");
+export const fail = (code: string) => { haptic("err"); toast(err(code), true); };
 export async function run<T>(f: () => Promise<T>): Promise<T | undefined> {
-  try { return await f(); } catch (e) { haptic("err"); toast(err(e instanceof ApiErr ? e.code : "server"), true); if (!(e instanceof ApiErr)) console.error(e); }
+  try { return await f(); } catch (e) { fail(codeOf(e)); if (!(e instanceof ApiErr)) console.error(e); }
 }
 
 export async function boot() {
@@ -114,40 +119,42 @@ export async function boot() {
     pending: S.pending.filter((x) => !b.mine.some((p) => p.key === x.key)),
     filter: first ? { ...f, fd: b.me.lastFrom, td: b.me.lastTo } : f,
   });
+  resub(); // birinchi ochilishda filtr, boshqa qurilmada rol o'zgargan bo'lishi mumkin
   return b;
 }
 
 // ---------- Jonli ulanish ----------
 
 let ws: WebSocket | null = null, wanted = false, fails = 0, retry = 0, ping = 0, pongAt = 0, hideTimer = 0, placesTimer = 0;
-let asked = "";
+let sub: Route | null = null, full = false; // oxirgi so'ralgan yo'nalish; ro'yxat to'liq keldimi
 const send = (m: ClientMsg) => ws?.readyState === 1 && ws.send(JSON.stringify(m));
-const near = (a: number | null, b: number) => a === null || a === b;
 /** Odatda filtr. Haydovchi o'z e'lonini ko'rib turganda, filtr uni qamramasa, e'lon yo'nalishi: "Usı jónelistegi jolawshılar" uchun */
-const route = () => {
-  const f = S.filter, p = S.view.name === "mine" && S.me?.role === "driver" ? ownAd() : undefined;
-  return p && !(near(f.fd, p.fd) && near(f.td, p.td)) ? { fd: p.fd, td: p.td } : { fd: f.fd, td: f.td };
+const route = (): Route => {
+  const pass = S.me?.role === "driver", f = { fd: S.filter.fd, td: S.filter.td, pass }, p = S.view.name === "mine" && pass ? ownAd() : undefined, own = p && { fd: p.fd, td: p.td, pass };
+  return own && !covers(f, own) ? own : f;
 };
 const subscribe = () => {
-  const r = route(); asked = `${r.fd}-${r.td}`;
-  send({ t: "sub", r });
+  sub = route(); full = false; send({ t: "sub", r: sub });
 };
-/** Yo'nalish o'zgargan bo'lsagina qayta so'raydi */
+/** Kerakli e'lonlar telefonda bo'lmasagina qayta so'raydi */
 export function resub() {
   const r = route();
-  if (asked === `${r.fd}-${r.td}` || !asked) return;
+  if (!sub || (covers(sub, r) && (full || covers(r, sub)))) return;
   set({ fresh: false, posts: new Map() }); subscribe();
 }
 
 export function startLive(refresh = false) {
   wanted = true;
   clearTimeout(retry);
-  if (ws || !app) return;
-  const proto = btoa(app.initData).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-  const s = (ws = new WebSocket(`${location.protocol === "http:" ? "ws" : "wss"}://${location.host}/api/live`, ["kettik", proto]));
+  if (ws || !initData) return;
+  const proto = btoa(initData).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  // Yo'nalish manzilda ketadi: ro'yxat ulanish bilan birga keladi, alohida so'rov kutilmaydi
+  const first = (sub = route()); full = false;
+  const s = (ws = new WebSocket(`${location.protocol === "http:" ? "ws" : "wss"}://${location.host}/api/live?r=${encodeURIComponent(JSON.stringify(first))}`, ["kettik", proto, "snap"]));
   s.onopen = () => {
     fails = 0; pongAt = Date.now();
-    subscribe();
+    // Ulanguncha filtr o'zgargan yoki server eski (rollback): u manzildagi yo'nalishni bilmaydi va `snap` demaydi
+    if (sub !== first || s.protocol !== "snap") subscribe();
     // Uzilish paytida bot chatida o'zgargan bo'lishi mumkin: o'z e'lonlarimiz qayta olinadi
     if (refresh) boot().catch(() => {});
     ping = window.setInterval(() => { if (Date.now() - pongAt > 60_000) s.close(); else s.send("ping"); }, 25_000);
@@ -177,11 +184,12 @@ export const arrived = new Set<number>(), leaving = new Set<number>();
 
 function receive(m: ServerMsg) {
   if (m.t === "snap") {
+    full = m.posts.length < LIMITS.list; arrived.clear(); leaving.clear();
     set({ posts: new Map(m.posts.map((p) => [p.id, p])), live: true, fresh: true, skew: m.now - Math.floor(Date.now() / 1000), savedAt: m.now });
   } else if (m.t === "up") {
     const old = S.posts.get(m.p.id);
     if ((old?.rev ?? 0) > m.p.rev) return;
-    if (!old) arrived.add(m.p.id);
+    if (!old) { arrived.add(m.p.id); setTimeout(() => arrived.delete(m.p.id), 1600); }
     leaving.delete(m.p.id);
     set({ posts: new Map(S.posts).set(m.p.id, m.p) });
   } else if (m.t === "del") {
@@ -203,6 +211,7 @@ function receive(m: ServerMsg) {
 
 document.addEventListener("visibilitychange", () => {
   clearTimeout(hideTimer);
+  if (document.hidden && saveTimer) save();
   if (document.hidden) hideTimer = window.setTimeout(() => { if (document.hidden && ws) { const w = wanted; stopLive(); wanted = w; } }, 60_000);
   else if (wanted && !ws) { fails = 0; startLive(true); }
 });
@@ -251,7 +260,7 @@ export async function doOp(p: MyPost, op: Op): Promise<boolean> {
     if (!ok) toast(r.result === "no" ? t("e_seats") : err("gone"), true); else if (!d) haptic("ok");
     return ok;
   } catch (e) {
-    haptic("err"); toast(err(e instanceof ApiErr ? e.code : "server"), true);
+    fail(codeOf(e));
     return false;
   } finally {
     set({ pending: S.pending.filter((x) => x.key !== key) }); // xato bo'lsa son ortga qaytadi

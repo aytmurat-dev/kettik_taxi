@@ -2,20 +2,21 @@ import { InlineKeyboard } from "grammy";
 import { showPlate } from "../shared/rules";
 import { APP, bt, colorText, placeName, priceText, tr, whenText } from "../shared/texts";
 import { timeOf } from "../shared/time";
-import type { Alphabet, District, Stop } from "../shared/types";
+import type { Alphabet } from "../shared/types";
 import type { Env } from "./env";
-import type { Row } from "./posts";
+import { SELECT_POST, type Row } from "./posts";
 
-export interface PlaceMap { d: Map<number, District>; s: Map<number, Stop> }
-export async function loadPlaces(env: Env): Promise<PlaceMap> {
-  const [d, s] = await env.DB.batch([
-    env.DB.prepare("SELECT id, name_lat AS lat, name_cyr AS cyr FROM districts"),
-    env.DB.prepare("SELECT id, name_lat AS lat, name_cyr AS cyr, district_id AS d FROM stops"),
-  ]);
-  return {
-    d: new Map((d.results as unknown as District[]).map((x) => [x.id, x])),
-    s: new Map((s.results as unknown as Stop[]).map((x) => [x.id, x])),
-  };
+type Place = { id: number; lat: string; cyr: string };
+export interface PlaceMap { d: Map<number, Place>; s: Map<number, Place> }
+/** E'lonlar va faqat ularga kerakli joy nomlari: bitta so'rovda */
+export async function loadForBot(env: Env, ids: number[]): Promise<{ rows: Map<number, Row>; places: PlaceMap }> {
+  if (!ids.length) return { rows: new Map(), places: { d: new Map(), s: new Map() } };
+  const db = env.DB, list = JSON.stringify(ids), IN = "p.id IN (SELECT value FROM json_each(?1))";
+  const names = (table: string, col: string) => db.prepare(`SELECT x.id, x.name_lat AS lat, x.name_cyr AS cyr
+    FROM posts p JOIN ${table} x ON x.id IN (p.from_${col}, p.to_${col}) WHERE ${IN}`).bind(list);
+  const [p, d, s] = await db.batch([db.prepare(`${SELECT_POST} WHERE ${IN}`).bind(list), names("districts", "district"), names("stops", "stop")]);
+  const byId = <T extends { id: number }>(r: D1Result) => new Map((r.results as unknown as T[]).map((x) => [x.id, x]));
+  return { rows: byId<Row>(p), places: { d: byId<Place>(d), s: byId<Place>(s) } };
 }
 export const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const when = (r: Row, a: Alphabet | null, now: number) =>

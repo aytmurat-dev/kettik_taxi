@@ -3,7 +3,7 @@ import { env } from "cloudflare:workers";
 import { vi } from "vitest";
 import worker from "../worker/index";
 import { sender } from "../worker/env";
-import type { Boot, MyPost, ServerMsg } from "../shared/types";
+import type { Boot, MyPost, Route, ServerMsg } from "../shared/types";
 
 export const ADMIN = 1000;
 export interface Call { method: string; body: any }
@@ -44,9 +44,10 @@ const hits = new Map<string, number>();
 export const resetCalm = () => hits.clear();
 const CALM = { limit: async ({ key }: { key: string }) => { hits.set(key, (hits.get(key) ?? 0) + 1); return { success: hits.get(key)! <= 10 }; } };
 
-export async function request(req: Request) {
+/** `over`: bitta so'rov uchun almashtiriladigan binding (masalan, xato beradigan baza) */
+export async function request(req: Request, over: Record<string, unknown> = {}) {
   const ctx = createExecutionContext();
-  const res = await worker.fetch!(req as never, { ...env, CALM }, ctx);
+  const res = await worker.fetch!(req as never, { ...env, CALM, ...over }, ctx);
   await waitOnExecutionContext(ctx);
   return res as Response;
 }
@@ -101,9 +102,12 @@ export async function drain(max = 40) {
     await new Promise((r) => setTimeout(r, 15));
   }
 }
-export async function live(id: number, r: { fd: number | null; td: number | null } = { fd: null, td: null }) {
-  const b64 = btoa(await initData(id)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=/g, "");
-  const res = await request(new Request("https://x/api/live", { headers: { upgrade: "websocket", "sec-websocket-protocol": `kettik, ${b64}` } }));
+/** Ulanish so'rovi. `r`: manzildagi yo'nalish, xom holida */
+export const connect = async (id: number, r?: string) => request(new Request(`https://x/api/live${r === undefined ? "" : `?r=${encodeURIComponent(r)}`}`,
+  { headers: { upgrade: "websocket", "sec-websocket-protocol": `kettik, ${btoa(await initData(id)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=/g, "")}, snap` } }));
+/** `first`: yo'nalish ulanish manzilida ketadi (hozirgi ilova), aks holda alohida `sub` bilan (eski ilova) */
+export async function live(id: number, r: Route = { fd: null, td: null }, first = false) {
+  const res = await connect(id, first ? JSON.stringify(r) : undefined);
   const msgs: ServerMsg[] = [];
   const ws = res.webSocket;
   if (!ws) return { status: res.status, msgs, ws: null, wait: async () => undefined as never };
@@ -117,7 +121,7 @@ export async function live(id: number, r: { fd: number | null; td: number | null
     }
     throw new Error(`"${t}" kelmadi: ${JSON.stringify(msgs)}`);
   };
-  ws.send(JSON.stringify({ t: "sub", r }));
+  if (!first) ws.send(JSON.stringify({ t: "sub", r }));
   await wait("snap");
   return { status: res.status, msgs, ws, wait };
 }
