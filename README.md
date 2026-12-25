@@ -40,17 +40,22 @@ Avval sinov (`staging`), keyin xuddi shu qadamlar asosiy muhit (`production`) uc
    npx wrangler d1 create kettik-staging --location eeur
    npx wrangler d1 create kettik --location eeur
    ```
-3. **`wrangler.jsonc`.** `STAGING_...`, `PRODUCTION_...` va `SUBDOMAIN` so'zlarini haqiqiysiga almashtiring: `database_id`, `BOT_USERNAME` (@ belgisisiz), `APP_URL`, `ADMIN_IDS` (vergul bilan).
+3. **`wrangler.jsonc`.** `STAGING_...`, `PRODUCTION_...` va `SUBDOMAIN` so'zlarini haqiqiysiga almashtiring: `database_id`, `BOT_USERNAME` (@ belgisisiz), `APP_URL`. Admin ID'larini bu faylga yozmang: repo ochiq.
 4. **Joylash.** `npm run deploy:staging`
 5. **Maxfiy kalitlar.** Ularni chatga ham, faylga ham yozmang, buyruq o'zi so'raydi:
    ```sh
    npx wrangler secret put BOT_TOKEN --env staging
    npx wrangler secret put WEBHOOK_SECRET --env staging   # openssl rand -hex 32
+   npx wrangler secret put ADMIN_IDS --env staging        # adminlarning Telegram ID'lari, vergul bilan
+   npx wrangler secret put SETUP_KEY --env staging        # ixtiyoriy, faqat 6-qadam uchun: openssl rand -hex 32
    ```
+   `ADMIN_IDS` ilgari `wrangler.jsonc` da oddiy o'zgaruvchi edi. O'sha versiya joylangan muhitda shu nomli maxfiy kalitni qo'yib bo'lmaydi («binding name already in use»): avval 4-qadam bilan yangi versiyani joylang (eski o'zgaruvchi o'chadi), keyin kalitni kiriting. Oraliqda ilova hamma uchun ishlaydi, faqat admin bo'limi va adminga xabarlar o'chiq turadi.
 6. **Botni ulash** (webhook, menyu tugmasi):
    ```sh
-   curl -X POST https://<APP_URL>/bot/setup -H "x-setup-key: <WEBHOOK_SECRET>"
+   read -rs KEY   # SETUP_KEY, u kiritilmagan bo'lsa WEBHOOK_SECRET; ekranda ko'rinmaydi
+   printf 'x-setup-key: %s' "$KEY" | curl -X POST <APP_URL>/bot/setup -H @-; unset KEY
    ```
+   Shunda kalit buyruqlar tarixida ham, jarayonlar ro'yxatida ham qolmaydi.
 7. **Bekatlar.** Botni oching, ro'yxatdan o'ting: Profil → Admin bólimi → Rayonlar hám bándirgiler. Tumanlar bazada tayyor, bekatlar bo'sh.
 8. **Limit nazorati.** Cloudflare'da Account Analytics: Read ruxsatli token oching va `CF_API_TOKEN`, `CF_ACCOUNT_ID` nomlari bilan 5-qadamdagidek qo'shing. Usiz 70% va 90% ogohlantirishlari ishlamaydi.
 
@@ -73,6 +78,12 @@ Nukusdan turib admin hisobi bilan `/api/admin/latency` so'rovi baza (`d1`) va jo
 
 ## Muhim qarorlar
 
+- **Limitlar** (`shared/rules.ts`): bitta odamga kuniga 500 ta o'zgarish (+1/−1, profil), 100 ta raqam va 10 ta shikoyat. E'lonni yopish hech qachon cheklanmaydi. Hisob 05:00 da yangilanadi, raqam va shikoyatniki oxirgi 24 soat bo'yicha.
+- **Yangi haydovchi** mashina kiritgan birinchi sutkada soatiga 10 ta yo'lovchi raqamini ochadi (keyin 30). Bitta davlat raqami ikki hisobda bo'lsa, adminga xabar boradi.
+- **Raqam** 90 kunda bir marta, yoki bitta e'londa ikki kishi «Nadurıs nomer» desa, keyingi e'londan oldin qayta tasdiqlanadi.
+- **Blok:** Telegram ID muddatsiz, telefon raqami 180 kunga (SIM boshqaga o'tishi mumkin). Har birini admin bo'limidagi «Bloklanǵanlar»dan alohida yechish mumkin.
+- **Hisob o'chirilsa,** ma'lumotlar bir kunda yo'qoladi. Ko'rilmagan shikoyati bo'lsa, raqam va shikoyat admin ko'rguncha, ko'pi bilan 30 kun saqlanadi.
+- **Admin bo'limi** ilova ochilganidan 2 soat keyin qayta kirishni so'raydi. Kimning raqami qidirilgani jurnalga yoziladi.
 - **Muddatni sinash:** admin sozlamalarida 3 va 1 daqiqa qo'yib ko'rish mumkin.
 - **Xabar takrorlanmasligi:** xabar yuborilishidan oldin «yuborildi» deb belgilanadi. Server aynan shu lahzada o'chib qolsa, bitta xabar yo'qolishi mumkin, lekin ikki marta bormaydi.
 - **Raqam boshqa hisobga o'tsa:** Telegram tasdiqlagan yangi egasi oladi, eski hisobdagi e'lon yopiladi.
