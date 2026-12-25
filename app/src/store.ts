@@ -285,7 +285,8 @@ export async function doOp(p: MyPost, op: Op): Promise<boolean> {
   if (d) haptic("tap");
   if (d) set({ pending: [...S.pending, { key, post: p.id, d }] });
   // Aloqa uzilsa, o'sha kalit bilan qayta yuboriladi: amal ikki marta hisoblanmaydi
-  const turn = (queue.get(p.id) ?? Promise.resolve()).then(() => call<{ result: string; post: MyPost }>("POST", `/posts/${p.id}/op`, { op, key }, 3));
+  const ask = () => call<{ result: string; post: MyPost }>("POST", `/posts/${p.id}/op`, { op, key }, 3);
+  const turn = (queue.get(p.id) ?? Promise.resolve()).then(ask, ask); // oldingisi yetib bormasa ham, keyingisi yuboriladi
   queue.set(p.id, turn);
   try {
     const r = await turn, over = r.post.status === "closed";
