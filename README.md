@@ -25,7 +25,7 @@ Node.js 22 kerak.
 
 ```sh
 npm ci
-npm run check    # turlar, yig'ish, 60 KB chegarasi, testlar
+npm run check    # turlar, lint, yig'ish, 60 KB chegarasi, testlar
 npm run e2e      # ikki "telefon"da asosiy yo'l (birinchi marta: npx playwright install chromium)
 npm run load     # 200 ta jonli ulanish
 ```
