@@ -119,10 +119,8 @@ try {
   await nav(d, "Daǵazam"); await d.page.getByText("Usı jónelistegi jolawshılar").waitFor(); await d.btn("Kettim").click(); await d.page.getByText("Aq jol!").waitFor(); await sleep(1500); await d.shot("25-jonadi"); await d.btn("Qaytıwǵa daǵaza beriw").click();
   await d.page.getByRole("button", { name: /^Qay jerden.*Kegeyli orayı/ }).waitFor(); await d.btn("Artqa").click(); await d.btn("Qaytaman").waitFor(); await d.shot("26-songgi-elon");
 
-  log("bot havolasi e'lonni ochadi");
-  const me = (await s.api(22, "GET", "/boot")).data.mine[0];
-  const l = await phone(11, { path: `/?go=p-${me.id}` }); await l.page.getByRole("dialog").getByRole("img", { name: "2 adam" }).waitFor(); await l.shot("27-havola");
-  const l2 = await phone(11, { path: `/?go=repeat-${id.id}` }); await l2.page.getByRole("button", { name: /^Qay jerden.*Oraylıq bazar/ }).waitFor();
+  log("bot xabaridagi «qayta berish» tugmasi formani ochadi");
+  const l = await phone(11, { path: `/?go=repeat-${id.id}` }); await l.page.getByRole("button", { name: /^Qay jerden.*Oraylıq bazar/ }).waitFor();
 
   log("profil: rol almashadi, mashina o'zgaradi");
   await nav(d, "Profil"); await d.shot("28-profil"); await d.btn("Mashinanı ózgertiw").click(); assert.equal(await d.page.getByLabel("Mámleketlik nomeri").inputValue(), "A 123 BC"); await radio(d.page, "Mámleketlik").click(); await d.page.getByLabel("Mámleketlik nomeri").fill("456xyz"); await d.btn("Saqlaw").click(); await d.page.getByRole("img", { name: /95 456 XYZ/ }).waitFor();
@@ -143,13 +141,13 @@ try {
   await a.btn("Bloktan shıǵarıw").click(); await a.btn("Bloklaw").waitFor(); await back();
   await open("Sazlawlar"); await a.page.getByRole("button", { name: /jabılıwı −10/ }).click(); await a.btn("Saqlaw").click(); await a.page.getByText("Saqlandı").waitFor(); await a.shot("37-sozlamalar"); assert.equal((await s.api(ADMIN, "GET", "/admin/settings")).data.duration, 80); await back();
   await open("Jurnal"); await a.page.getByText("Sazlaw ózgerdi").waitFor(); await a.shot("38-jurnal"); await back();
-  for (const k of ["Daǵazalar", "Toparlar"]) { await open(k); await a.shot(`39-${k}`); await back(); }
+  await open("Daǵazalar"); await a.shot("39-elonlar"); await back(); assert.equal(await a.page.getByText("Toparlar").count(), 0);
 
   log("akkauntni o'chirish boshiga qaytaradi");
   await d.btn("Akkauntti óshiriw").click(); await d.btn("Awa, óshiriw").click(); await d.page.getByRole("button", { name: /^Latınsha/ }).waitFor();
 
   log("gorizontal siljish yo'q");
-  for (const [n, x] of Object.entries({ d, p, a, l, l2 })) assert.ok(await x.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), n);
+  for (const [n, x] of Object.entries({ d, p, a, l })) assert.ok(await x.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), n);
   assert.deepEqual(errors.filter((e) => !/ERR_INTERNET_DISCONNECTED|WebSocket/.test(e)), []);
   console.log("\nHammasi o'tdi");
 } catch (e) {

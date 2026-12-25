@@ -261,7 +261,6 @@ Bu fayl avtomatik yaratiladi (`npm run texts`). Matnni o'zgartirish uchun `share
 | b_found | Taksi taptım | Такси таптым |
 | b_return | Qaytaman | Қайтаман |
 | b_repeat | Qayta daǵaza beriw | Қайта дағаза бериў |
-| b_open | Ashıw | Ашыў |
 | until | {t} da jabıladı | {t} да жабылады |
 | ask_d | ⏳ Ele orın bar ma? ⏎ Daǵazańız {t} da jabıladı. | ⏳ Еле орын бар ма? ⏎ Дағазаңыз {t} да жабылады. |
 | ask_p | ⏳ Taksi ele kerek pe? ⏎ Daǵazańız {t} da jabıladı. | ⏳ Такси еле керек пе? ⏎ Дағазаңыз {t} да жабылады. |
@@ -282,7 +281,6 @@ Bu fayl avtomatik yaratiladi (`npm run texts`). Matnni o'zgartirish uchun `share
 | a_posts | Daǵazalar | Дағазалар |
 | a_reports | Shaǵımlar | Шағымлар |
 | a_users | Paydalanıwshılar | Пайдаланыўшылар |
-| a_groups | Toparlar | Топарлар |
 | a_settings | Sazlawlar | Сазлаўлар |
 | a_log | Jurnal | Журнал |
 | a_none | Bos | Бос |
@@ -323,18 +321,6 @@ Bu fayl avtomatik yaratiladi (`npm run texts`). Matnni o'zgartirish uchun `share
 | a_rep_n | {n} shaǵım | {n} шағым |
 | a_rep_of | Usı adam haqqında: {n} shaǵım | Усы адам ҳаққында: {n} шағым |
 | a_done | Kórildi | Көрилди |
-| a_g_pending | Kútip tur | Күтип тур |
-| a_g_active | Qosılǵan | Қосылған |
-| a_g_off | Óshirilgen | Өширилген |
-| a_g_removed | Bot shıǵarılǵan | Бот шығарылған |
-| a_g_d | Bot usı toparǵa qosıldı. Tastıyıqlasańız, taksi daǵazaları toparǵa da shıǵadı. | Бот усы топарға қосылды. Тастыйықласаңыз, такси дағазалары топарға да шығады. |
-| a_g_no | Biykar etiw | Бийкар етиў |
-| a_g_yes | Tastıyıqlaw | Тастыйықлаў |
-| a_g_stop | Óshirip qoyıw | Өширип қойыў |
-| a_g_on | Qosıw | Қосыў |
-| a_del | Óshiriw | Өшириў |
-| a_add_route | Jónelis qosıw | Жөнелис қосыў |
-| a_both | Eki tárepke de | Еки тәрепке де |
 | a_dur | Daǵazanıń ózi jabılıwı | Дағазаның өзи жабылыўы |
 | a_dur_d | Orın yamasa adam sanı usı waqıt ishinde ózgermese, daǵaza jabıladı. | Орын ямаса адам саны усы ўақыт ишинде өзгермесе, дағаза жабылады. |
 | a_warn | Bottıń sorawı | Боттың сораўы |
@@ -351,9 +337,4 @@ Bu fayl avtomatik yaratiladi (`npm run texts`). Matnni o'zgartirish uchun `share
 | a_l_district_edit | Rayon dúzetildi | Район дүзетилди |
 | a_l_district_on | Rayon qosıldı | Район қосылды |
 | a_l_district_off | Rayon jasırıldı | Район жасырылды |
-| a_l_group_active | Topar tastıyıqlandı | Топар тастыйықланды |
-| a_l_group_off | Topar óshirip qoyıldı | Топар өширип қойылды |
-| a_l_group_edit | Topar álipbesi ózgerdi | Топар әлипбеси өзгерди |
-| a_l_route_on | Jónelis qosıldı | Жөнелис қосылды |
-| a_l_route_off | Jónelis óshirildi | Жөнелис өширилди |
 | a_l_settings | Sazlaw ózgerdi | Сазлаў өзгерди |

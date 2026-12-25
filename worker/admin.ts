@@ -110,7 +110,6 @@ admin.get("/stats", async (c) => {
     (SELECT count(DISTINCT owner_id) FROM posts WHERE status <> 'closed' AND kind <> 'pass' AND expires_at > ?2) AS drivers,
     (SELECT count(*) FROM users WHERE phone IS NOT NULL) AS users,
     (SELECT count(*) FROM reports WHERE done = 0) AS reports,
-    (SELECT count(*) FROM groups WHERE status = 'pending') AS pending,
     coalesce((SELECT value FROM counters WHERE day = ?3 AND name = 'bot'), 0) AS bot`).bind(start, now, utcDay(now)).first();
   const usage = await readUsage(c.env);
   return c.json({ ...r, usage: usage?.day === utcDay(now) ? usage : null, free: FREE, pct: maxPct(usage, now) });
@@ -162,39 +161,6 @@ admin.post("/users/:id/block", async (c) => {
     await hub(c.env).kickOut(id);
   } else await c.env.DB.prepare("DELETE FROM blocks WHERE value IN (SELECT value FROM json_each(?))").bind(values).run();
   await log(c.env, me, on ? "block" : "unblock", [u?.name || `ID ${id}`, u?.plate && showPlate(u.plate)].filter(Boolean).join(", "));
-  return c.json({ ok: true });
-});
-
-// ---------- Guruhlar ----------
-
-admin.get("/groups", async (c) => {
-  const [g, r] = await c.env.DB.batch<{ chatId: number; fromDistrict: number; toDistrict: number }>([
-    c.env.DB.prepare("SELECT chat_id AS chatId, title, status, alphabet, created_at AS createdAt FROM groups ORDER BY created_at DESC"),
-    c.env.DB.prepare("SELECT chat_id AS chatId, from_district AS fromDistrict, to_district AS toDistrict FROM group_routes"),
-  ]).then((x) => x.map((y) => y.results));
-  // Guruh ID si katta manfiy son, lekin JS butun son chegarasidan oshmaydi
-  return c.json(g.map((x) => ({ ...x, routes: r.filter((y) => y.chatId === x.chatId).map((y) => ({ from: y.fromDistrict, to: y.toDistrict })) })));
-});
-admin.patch("/groups/:id", async (c) => {
-  const id = num(c.req.param("id")), b = await body(c.req);
-  const set: { status?: string; alphabet?: string } = {};
-  if (b.status === "active" || b.status === "off") set.status = b.status;
-  if (b.alphabet === "lat" || b.alphabet === "cyr") set.alphabet = b.alphabet;
-  if (!Object.keys(set).length) throw new ApiError("bad");
-  const g = await c.env.DB.prepare("UPDATE groups SET status = coalesce(?, status), alphabet = coalesce(?, alphabet) WHERE chat_id = ? AND status <> 'removed' RETURNING title")
-    .bind(set.status ?? null, set.alphabet ?? null, id).first<{ title: string }>();
-  if (g) await log(c.env, c.get("tg").id, `group_${set.status ?? "edit"}`, g.title);
-  return c.json({ ok: true });
-});
-admin.post("/groups/:id/routes", async (c) => {
-  const id = num(c.req.param("id")), b = await body(c.req), from = int(b.from), to = int(b.to);
-  if (!from || !to) throw new ApiError("bad");
-  if (b.on === false) await c.env.DB.prepare("DELETE FROM group_routes WHERE chat_id = ? AND from_district = ? AND to_district = ?").bind(id, from, to).run();
-  else {
-    const add = c.env.DB.prepare("INSERT OR IGNORE INTO group_routes (chat_id, from_district, to_district) VALUES (?, ?, ?)");
-    await c.env.DB.batch([add.bind(id, from, to), ...(b.both === true && from !== to ? [add.bind(id, to, from)] : [])]);
-  }
-  await log(c.env, c.get("tg").id, b.on === false ? "route_off" : "route_on", `${await districtName(c.env, from)} → ${await districtName(c.env, to)}`);
   return c.json({ ok: true });
 });
 

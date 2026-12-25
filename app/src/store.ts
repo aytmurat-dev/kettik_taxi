@@ -17,7 +17,7 @@ type Phase = "load" | "ready" | "outside" | "offline" | "blocked" | "limit" | "a
 interface State {
   phase: Phase; me: Me | null; mine: MyPost[]; last: MyPost | null; places: Places | null; admin: boolean; bot: string;
   duration: number; skew: number; posts: Map<number, Post>; savedAt: number; live: boolean; fresh: boolean;
-  filter: Filter; ways: Way[]; sched: boolean; view: View; focus: Post | "gone" | null; toast: { text: string; bad?: boolean } | null;
+  filter: Filter; ways: Way[]; sched: boolean; view: View; toast: { text: string; bad?: boolean } | null;
   /** Raqam oynasi umumiy: e'lon ro'yxatdan tushsa ham ochiq turadi */
   dial: { p: Post; phone: string; view: "call" | "report" | "gone" } | null; pending: { key: string; post: number; d: number }[];
 }
@@ -34,7 +34,7 @@ function restore(): Partial<State> {
 export const S: State = {
   phase: "load", me: null, mine: [], last: null, places: null, admin: false, bot: "", duration: 90, skew: 0,
   posts: new Map(), savedAt: 0, live: false, fresh: false, filter: EMPTY, ways: [], sched: false, view: { name: "list" },
-  focus: null, toast: null, dial: null, pending: [], ...restore(),
+  toast: null, dial: null, pending: [], ...restore(),
 };
 
 const subs = new Set<() => void>();
@@ -120,7 +120,7 @@ export async function boot() {
 // ---------- Jonli ulanish ----------
 
 let ws: WebSocket | null = null, wanted = false, fails = 0, retry = 0, ping = 0, pongAt = 0, hideTimer = 0, placesTimer = 0;
-let focusId: number | null = null, asked = "";
+let asked = "";
 const send = (m: ClientMsg) => ws?.readyState === 1 && ws.send(JSON.stringify(m));
 const near = (a: number | null, b: number) => a === null || a === b;
 /** Odatda filtr. Haydovchi o'z e'lonini ko'rib turganda, filtr uni qamramasa, e'lon yo'nalishi: "Usı jónelistegi jolawshılar" uchun */
@@ -130,8 +130,7 @@ const route = () => {
 };
 const subscribe = () => {
   const r = route(); asked = `${r.fd}-${r.td}`;
-  send({ t: "sub", r, ...(focusId ? { focus: focusId } : {}) });
-  focusId = null;
+  send({ t: "sub", r });
 };
 /** Yo'nalish o'zgargan bo'lsagina qayta so'raydi */
 export function resub() {
@@ -179,13 +178,12 @@ export const arrived = new Set<number>(), leaving = new Set<number>();
 function receive(m: ServerMsg) {
   if (m.t === "snap") {
     set({ posts: new Map(m.posts.map((p) => [p.id, p])), live: true, fresh: true, skew: m.now - Math.floor(Date.now() / 1000), savedAt: m.now });
-    if (m.focus !== undefined) set({ focus: m.focus ?? "gone" });
   } else if (m.t === "up") {
     const old = S.posts.get(m.p.id);
     if ((old?.rev ?? 0) > m.p.rev) return;
     if (!old) arrived.add(m.p.id);
     leaving.delete(m.p.id);
-    set({ posts: new Map(S.posts).set(m.p.id, m.p), focus: S.focus !== "gone" && S.focus?.id === m.p.id ? m.p : S.focus });
+    set({ posts: new Map(S.posts).set(m.p.id, m.p) });
   } else if (m.t === "del") {
     if (!S.posts.has(m.id)) return;
     leaving.add(m.id); set({}); // karta so'nib bo'lgach olib tashlanadi
@@ -264,15 +262,13 @@ export const prefill = (p: Post, how: "repeat" | "return"): Prefill => ({
   fs: how === "return" ? p.ts : p.fs, ts: how === "return" ? p.fs : p.ts, door: p.door, price: p.price, people: p.people || undefined, note: p.note,
 });
 
-/** Bot xabaridagi yoki guruhdagi tugma orqali ochilgan bo'lsa */
+/** Bot xabaridagi tugma orqali ochilgan bo'lsa */
 let linkDone = false;
 export function followLink() {
   if (linkDone) return;
   linkDone = true;
   const l = startLink();
   if (!l) return;
-  if (l.how === "p") { focusId = l.id; if (ws?.readyState === 1) subscribe(); return; }
-  const how = l.how;
-  if (S.last?.id === l.id) return newAd(prefill(S.last, how));
-  void run(async () => newAd(prefill(await call<Post>("GET", `/posts/${l.id}`), how)));
+  if (S.last?.id === l.id) return newAd(prefill(S.last, l.how));
+  void run(async () => newAd(prefill(await call<Post>("GET", `/posts/${l.id}`), l.how)));
 }

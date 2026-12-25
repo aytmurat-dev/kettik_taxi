@@ -4,35 +4,22 @@ import { bt } from "../shared/texts";
 import { timeOf } from "../shared/time";
 import type { Alphabet } from "../shared/types";
 import type { Env } from "./env";
-import { nowSec } from "./env";
-import { applyOp, isOp, moveGroup, publish } from "./posts";
-import { esc } from "./render";
-import { alertAdmins, setPhone } from "./users";
+import { applyOp, isOp, publish } from "./posts";
+import { setPhone } from "./users";
 
 export function makeBot(env: Env, wait: (p: Promise<unknown>) => void) {
   const bot = new Bot(env.BOT_TOKEN, {
     // getMe so'rovi har safar ketmasligi uchun
-    botInfo: { id: Number(env.BOT_TOKEN.split(":")[0]), is_bot: true, first_name: "Kettik", username: env.BOT_USERNAME, can_join_groups: true, can_read_all_group_messages: false, supports_inline_queries: false } as never,
+    botInfo: { id: Number(env.BOT_TOKEN.split(":")[0]), is_bot: true, first_name: "Kettik", username: env.BOT_USERNAME, can_join_groups: false, can_read_all_group_messages: false, supports_inline_queries: false } as never,
     client: { apiRoot: env.TG_API ?? "https://api.telegram.org", fetch: ((u: string, i: RequestInit) => fetch(u, i)) as never },
   });
   const alphabet = async (id: number) =>
     (await env.DB.prepare("SELECT alphabet FROM users WHERE id = ?").bind(id).first<{ alphabet: Alphabet | null }>())?.alphabet ?? "lat";
 
-  // Bot guruhga qo'shildi/chiqarildi yoki odam botni blokladi
+  // Odam botni blokladi yoki qayta ochdi
   bot.on("my_chat_member", async (ctx) => {
-    const st = ctx.myChatMember.new_chat_member.status, chat = ctx.chat;
-    const inside = st === "member" || st === "administrator" || (st === "restricted" && ctx.myChatMember.new_chat_member.is_member);
-    if (chat.type === "private") {
-      await env.DB.prepare("UPDATE users SET bot_ok = ? WHERE id = ?").bind(inside ? 1 : 0, chat.id).run();
-    } else if (chat.type !== "channel") {
-      if (!inside) { await env.DB.prepare("UPDATE groups SET status = 'removed' WHERE chat_id = ?").bind(chat.id).run(); return; }
-      const r = await env.DB.prepare(`INSERT INTO groups (chat_id, title, created_at) VALUES (?, ?, ?)
-        ON CONFLICT (chat_id) DO UPDATE SET title = excluded.title, status = 'pending' WHERE status = 'removed'`).bind(chat.id, chat.title, nowSec()).run();
-      if (r.meta.changes) await alertAdmins(env, `Kettik: "${esc(chat.title)}" topar tastıyıqlawdı kútip tur.`, `group:${chat.id}:${ctx.update.update_id}`);
-    }
-  });
-  bot.on("message:migrate_to_chat_id", async (ctx) => {
-    await env.DB.batch(moveGroup(env, ctx.chat.id, ctx.message.migrate_to_chat_id));
+    if (ctx.chat.type !== "private") return;
+    await env.DB.prepare("UPDATE users SET bot_ok = ? WHERE id = ?").bind(ctx.myChatMember.new_chat_member.status === "member" ? 1 : 0, ctx.chat.id).run();
   });
 
   const dm = bot.chatType("private");

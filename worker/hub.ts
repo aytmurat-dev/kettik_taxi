@@ -60,10 +60,6 @@ export class Hub extends DurableObject<Env> {
     const now = nowSec();
     const list = [...this.posts.values()].filter((p) => p.exp > now && matches(r, p)).sort((a, b) => b.upd - a.upd).slice(0, MAX_LIST);
     const msg: ServerMsg = { t: "snap", posts: list, now };
-    if (typeof m.focus === "number") {
-      const f = this.posts.get(m.focus);
-      msg.focus = f && f.exp > now ? f : null;
-    }
     this.send(ws, msg);
   }
   webSocketClose(ws: WebSocket, code: number) { try { ws.close(code === 1005 || code === 1006 ? 1000 : code); } catch { /* yopilgan */ } }

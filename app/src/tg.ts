@@ -79,9 +79,8 @@ export async function copyText(s: string): Promise<boolean> {
   const ok = document.execCommand("copy"); t.remove();
   return ok;
 }
-/** Bot tugmasidan kelgan manzil: ?go=p-12 / repeat-12 / return-12 yoki startapp=p12 */
-export function startLink(): { how: "p" | "repeat" | "return"; id: number } | null {
-  const raw = new URLSearchParams(location.search).get("go") ?? hash.get("tgWebAppStartParam") ?? new URLSearchParams(location.search).get("tgWebAppStartParam") ?? "";
-  const m = /^(p|repeat|return)-?(\d+)$/.exec(raw);
-  return m ? { how: m[1] as "p", id: Number(m[2]) } : null;
+/** Bot tugmasidan kelgan manzil: ?go=repeat-12 yoki return-12 */
+export function startLink(): { how: "repeat" | "return"; id: number } | null {
+  const m = /^(repeat|return)-(\d+)$/.exec(new URLSearchParams(location.search).get("go") ?? "");
+  return m ? { how: m[1] as "repeat", id: Number(m[2]) } : null;
 }

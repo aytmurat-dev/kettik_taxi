@@ -90,7 +90,7 @@ async function touchPosts(env: Env, uid: number) {
   const open = "(SELECT id FROM posts WHERE owner_id = ? AND status <> 'closed')";
   const [r] = await env.DB.batch([
     env.DB.prepare("UPDATE posts SET rev = rev + 1 WHERE owner_id = ? AND status <> 'closed' RETURNING id").bind(uid),
-    env.DB.prepare(`UPDATE group_messages SET want_rev = want_rev + 1 WHERE post_id IN ${open}`).bind(uid),
+    env.DB.prepare(`UPDATE bot_messages SET want_rev = want_rev + 1 WHERE post_id IN ${open}`).bind(uid),
   ]);
   await publish(env, await loadRows(env, (r.results as { id: number }[]).map((x) => x.id)));
 }

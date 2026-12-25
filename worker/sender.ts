@@ -2,19 +2,17 @@ import { DurableObject } from "cloudflare:workers";
 import { LIMITS } from "../shared/rules";
 import { utcDay } from "../shared/time";
 import { nowSec, type Env } from "./env";
-import { loadRows, moveGroup } from "./posts";
-import { askMessage, controlPost, expiredMessage, groupPost, loadPlaces, type PlaceMap } from "./render";
+import { loadRows } from "./posts";
+import { askMessage, controlPost, expiredMessage, loadPlaces, type PlaceMap } from "./render";
 import { message, tg, type TgResult } from "./telegram";
 
 const BATCH = 20; // bir ishga 50 ta tashqi so'rov chegarasidan ancha past
-const GROUP_PER_MIN = 18; // Telegram chegarasi 20
-const GROUP_GAP = 5; // tez o'zgarishlar birlashadi, soniya
 const OPEN_JOB = "status = 'pending' AND not_before <= ?1 AND expires_at > ?1";
 
 interface Job { id: number; user_id: number; kind: "ask" | "expired" | "text"; payload: string; attempts: number }
-interface Mirror { post_id: number; chat_id: number; is_group: number; message_id: number | null; want_rev: number; alphabet: "lat" | "cyr" | null; gstatus: string | null }
+interface Mirror { post_id: number; chat_id: number; message_id: number | null }
 
-const gone = (r: TgResult) => !r.ok && (r.code === 403 || /chat not found|user is deactivated|bot was kicked|PEER_ID_INVALID/i.test(r.description));
+const gone = (r: TgResult) => !r.ok && (r.code === 403 || /chat not found|user is deactivated|PEER_ID_INVALID/i.test(r.description));
 
 /**
  * Barcha chiquvchi bot xabarlari shu yagona obyektdan o'tadi: sekundiga ko'pi bilan 20 ta,
@@ -65,7 +63,7 @@ export class Sender extends DurableObject<Env> {
   private async nextDue(now: number, maxPrio: number): Promise<number | null> {
     const r = await this.env.DB.prepare(`SELECT min(t) AS t FROM (
       SELECT min(not_before) AS t FROM outbox WHERE status = 'pending' AND expires_at > ? AND prio <= ?
-      UNION ALL SELECT min(next_at) FROM group_messages WHERE want_rev > shown_rev)`).bind(now, maxPrio).first<{ t: number | null }>();
+      UNION ALL SELECT min(next_at) FROM bot_messages WHERE want_rev > shown_rev)`).bind(now, maxPrio).first<{ t: number | null }>();
     return r?.t ?? null;
   }
 
@@ -73,61 +71,38 @@ export class Sender extends DurableObject<Env> {
 
   private async mirrors(now: number): Promise<number> {
     const db = this.env.DB;
-    const due = (await db.prepare(`SELECT m.post_id, m.chat_id, m.is_group, m.message_id, m.want_rev, g.alphabet, g.status AS gstatus
-      FROM group_messages m LEFT JOIN groups g ON g.chat_id = m.chat_id
-      WHERE m.want_rev > m.shown_rev AND m.next_at <= ? ORDER BY m.is_group, m.next_at LIMIT 60`).bind(now).all<Mirror>()).results;
-    if (!due.length) return 0;
-
-    // Guruhga daqiqasiga ko'pi bilan 18 ta
-    const recent = Object.fromEntries(Object.entries((await this.ctx.storage.get<Record<string, number[]>>("groups")) ?? {})
-      .map(([k, v]) => [k, v.filter((t) => t > now - 60)]).filter(([, v]) => v.length)) as Record<string, number[]>;
-    const take: Mirror[] = [];
-    for (const m of due) {
-      if (take.length >= BATCH / 2) break;
-      if (m.is_group) {
-        const w = (recent[m.chat_id] ??= []);
-        if (w.length >= GROUP_PER_MIN) continue;
-        w.push(now);
-      }
-      take.push(m);
-    }
+    const take = (await db.prepare("SELECT post_id, chat_id, message_id FROM bot_messages WHERE want_rev > shown_rev AND next_at <= ? ORDER BY next_at LIMIT ?").bind(now, BATCH / 2).all<Mirror>()).results;
     if (!take.length) return 0;
-    if (take.some((m) => m.is_group)) await this.ctx.storage.put("groups", recent);
 
     const rows = await this.rows([...new Set(take.map((m) => m.post_id))]);
     const places = await this.placeMap(now);
     const key = (m: Mirror) => [m.post_id, m.chat_id] as const;
-    const skip = (m: Mirror) => db.prepare("UPDATE group_messages SET shown_rev = want_rev WHERE post_id = ? AND chat_id = ?").bind(...key(m));
+    const skip = (m: Mirror) => db.prepare("UPDATE bot_messages SET shown_rev = want_rev WHERE post_id = ? AND chat_id = ?").bind(...key(m));
 
     // Yangi xabar oldindan belgilanadi: ish o'rtada uzilsa ham ikkinchi nusxa ketmaydi
     const fresh = take.filter((m) => m.message_id === null);
-    if (fresh.length) await db.batch(fresh.map((m) => db.prepare("UPDATE group_messages SET message_id = -1 WHERE post_id = ? AND chat_id = ?").bind(...key(m))));
+    if (fresh.length) await db.batch(fresh.map((m) => db.prepare("UPDATE bot_messages SET message_id = -1 WHERE post_id = ? AND chat_id = ?").bind(...key(m))));
 
     let sent = 0, created = 0;
     const writes = await Promise.all(take.map(async (m): Promise<D1PreparedStatement[]> => {
       const r = rows.get(m.post_id);
       const open = r && r.status !== "closed" && r.expires_at > now;
-      if (!r || m.message_id === -1 || (m.is_group && m.gstatus !== "active") || (!m.is_group && !r.bot_ok) || (m.message_id === null && !open)) return [skip(m)];
-      const body = message(m.chat_id, m.is_group ? groupPost(this.env, r, m.alphabet ?? "lat", places, now) : controlPost(this.env, r, places, now));
+      if (!r || m.message_id === -1 || !r.bot_ok || (m.message_id === null && !open)) return [skip(m)];
+      const body = message(m.chat_id, controlPost(this.env, r, places, now));
       const isNew = m.message_id === null;
-      const res = isNew ? await tg(this.env, "sendMessage", { ...body, disable_notification: !!m.is_group })
+      const res = isNew ? await tg(this.env, "sendMessage", body)
         : await tg(this.env, "editMessageText", { ...body, message_id: m.message_id });
       sent++;
-      const done = (id: number | null) => [db.prepare("UPDATE group_messages SET message_id = ?, shown_rev = max(shown_rev, ?), next_at = ? WHERE post_id = ? AND chat_id = ?")
-        .bind(id, r.rev, now + (m.is_group ? GROUP_GAP : 0), ...key(m))];
+      const done = (id: number | null) => [db.prepare("UPDATE bot_messages SET message_id = ?, shown_rev = max(shown_rev, ?) WHERE post_id = ? AND chat_id = ?").bind(id, r.rev, ...key(m))];
       if (res.ok) { if (isNew) created++; return done(isNew ? res.result.message_id : m.message_id); }
       if (/message is not modified/i.test(res.description)) return done(m.message_id);
-      const later = (sec: number) => [db.prepare("UPDATE group_messages SET message_id = ?, next_at = ? WHERE post_id = ? AND chat_id = ?").bind(m.message_id, now + sec, ...key(m))];
-      if (res.code === 429) { if (!m.is_group) await this.pause(res.retryAfter ?? 5); return later(res.retryAfter ?? 5); }
-      if (res.migrateTo) return moveGroup(this.env, m.chat_id, res.migrateTo);
-      if (gone(res)) return [
-        m.is_group ? db.prepare("UPDATE groups SET status = 'removed' WHERE chat_id = ?").bind(m.chat_id) : db.prepare("UPDATE users SET bot_ok = 0 WHERE id = ?").bind(m.chat_id),
-        skip(m),
-      ];
+      const later = (sec: number) => [db.prepare("UPDATE bot_messages SET message_id = ?, next_at = ? WHERE post_id = ? AND chat_id = ?").bind(m.message_id, now + sec, ...key(m))];
+      if (res.code === 429) { await this.pause(res.retryAfter ?? 5); return later(res.retryAfter ?? 5); }
+      if (gone(res)) return [db.prepare("UPDATE users SET bot_ok = 0 WHERE id = ?").bind(m.chat_id), skip(m)];
       // 5xx: Telegram xabarni qabul qilmagan. Tarmoq uzilishida yangi xabar qayta yuborilmaydi, tahrir esa xavfsiz.
       if (res.code >= 500 || (res.code === 0 && !isNew)) return later(30);
       console.error("mirror", m.chat_id, res.code, res.description);
-      return [skip(m)]; // post o'chirilgan yoki tahrirlab bo'lmaydi: tizim to'xtamaydi
+      return [skip(m)]; // xabar o'chirilgan yoki tahrirlab bo'lmaydi: tizim to'xtamaydi
     }));
     await db.batch([...writes.flat(), ...(created ? [this.count(created, now)] : [])]);
     return sent || 1;

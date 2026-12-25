@@ -146,7 +146,7 @@ const Skeleton = () => (
 );
 
 export function List({ notice }: { notice?: preact.ComponentChildren }) {
-  const { live, fresh, filter: f, focus } = useStore();
+  const { live, fresh, filter: f } = useStore();
   const [open, setOpen] = useState(false), [sched, setSched] = useState(false), pass = role();
   const all = visible(), some = (s: boolean) => all.filter((p) => (p.at !== null) === s);
   const shown = some(sched).sort((a, b) => (sched ? a.at! - b.at! : b.upd - a.upd));
@@ -176,7 +176,5 @@ export function List({ notice }: { notice?: preact.ComponentChildren }) {
       ))}
     </Page>
     {open && <FilterSheet sched={sched} onClose={() => setOpen(false)} />}
-    {focus === "gone" ? <GoneSheet title={t(pass ? "passengers" : "taxis")} pass={pass} onClose={() => set({ focus: null })} />
-      : focus && <Sheet title={t(focus.kind === "pass" ? "passengers" : "taxis")} onClose={() => set({ focus: null })}><PostCard p={focus} /></Sheet>}
   </>;
 }

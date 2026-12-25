@@ -37,14 +37,6 @@ export function postText(r: Row, a: Alphabet | null, m: PlaceMap, now: number): 
 }
 
 export const formUrl = (env: Env, how: "repeat" | "return", id: number) => `${env.APP_URL}/?go=${how}-${id}`;
-export const deepLink = (env: Env, id: number) => `https://t.me/${env.BOT_USERNAME}?startapp=p${id}`;
-
-/** Guruh posti: telefon raqami hech qachon yozilmaydi */
-export function groupPost(env: Env, r: Row, a: Alphabet, m: PlaceMap, now: number) {
-  const kb = new InlineKeyboard();
-  if (r.status === "active" && r.expires_at > now) kb.url(bt(a, "b_open"), deepLink(env, r.id));
-  return { text: postText(r, a, m, now), kb };
-}
 
 /** Egasining bot chatidagi boshqaruv xabari */
 export function controlPost(env: Env, r: Row, m: PlaceMap, now: number) {

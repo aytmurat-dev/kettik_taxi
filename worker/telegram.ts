@@ -3,7 +3,7 @@ import type { Env } from "./env";
 
 export type TgResult =
   | { ok: true; result: { message_id: number } }
-  | { ok: false; code: number; description: string; retryAfter?: number; migrateTo?: number };
+  | { ok: false; code: number; description: string; retryAfter?: number };
 
 /** Sender uchun yengil chaqiruv: xatoni otmaydi, natijani qaytaradi */
 export async function tg(env: Env, method: string, body: Record<string, unknown>): Promise<TgResult> {
@@ -11,9 +11,9 @@ export async function tg(env: Env, method: string, body: Record<string, unknown>
     const res = await fetch(`${env.TG_API ?? "https://api.telegram.org"}/bot${env.BOT_TOKEN}/${method}`, {
       method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(10_000),
     });
-    const j = (await res.json()) as { ok: boolean; result: { message_id: number }; error_code?: number; description?: string; parameters?: { retry_after?: number; migrate_to_chat_id?: number } };
+    const j = (await res.json()) as { ok: boolean; result: { message_id: number }; error_code?: number; description?: string; parameters?: { retry_after?: number } };
     if (j.ok) return { ok: true, result: j.result };
-    return { ok: false, code: j.error_code ?? res.status, description: j.description ?? "", retryAfter: j.parameters?.retry_after, migrateTo: j.parameters?.migrate_to_chat_id };
+    return { ok: false, code: j.error_code ?? res.status, description: j.description ?? "", retryAfter: j.parameters?.retry_after };
   } catch (e) {
     return { ok: false, code: 0, description: e instanceof Error ? e.message : String(e) };
   }

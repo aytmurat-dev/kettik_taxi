@@ -101,7 +101,7 @@ export const BOT = {
   now: "Házir, tolsa ketemen", now_p: "Házir", today: "Búgin", tomorrow: "Erteń", deal: "Kelisiledi", sum: "{n} swm",
   left_n: "{n} orın qaldı", full: "TOLDI", closed: "Jabıldı", people: "{n} adam",
   b_take: "+1 otırdı", b_free: "−1 tústi", b_depart: "Kettim", b_close: "Jabıw", b_extend: "Uzaytıw", b_full: "Toldı",
-  b_found: "Taksi taptım", b_return: "Qaytaman", b_repeat: "Qayta daǵaza beriw", b_open: "Ashıw",
+  b_found: "Taksi taptım", b_return: "Qaytaman", b_repeat: "Qayta daǵaza beriw",
   until: "{t} da jabıladı",
   ask_d: "⏳ Ele orın bar ma?\nDaǵazańız {t} da jabıladı.", ask_p: "⏳ Taksi ele kerek pe?\nDaǵazańız {t} da jabıladı.",
   expired: "Daǵaza waqtı tawsıldı hám jabıldı.",
@@ -110,7 +110,7 @@ export const BOT = {
 } as const;
 
 export const ADMIN = {
-  a_places: "Rayonlar hám bándirgiler", a_posts: "Daǵazalar", a_reports: "Shaǵımlar", a_users: "Paydalanıwshılar", a_groups: "Toparlar",
+  a_places: "Rayonlar hám bándirgiler", a_posts: "Daǵazalar", a_reports: "Shaǵımlar", a_users: "Paydalanıwshılar",
   a_settings: "Sazlawlar", a_log: "Jurnal", a_none: "Bos", a_none_rep: "Jańa shaǵım joq", a_none_user: "Tabılmadı. Nomerdiń keminde 4 sanın jazıń.",
   a_hidden: "Jasırılǵan", a_up: "Joqarı", a_edit: "Dúzetiw", a_add_stop: "Bándirgi qosıw", a_new_stop: "{d}: jańa bándirgi", a_lat: "Latınsha", a_cyr: "Kirillshe", a_cyr_d: "Kirillshesi ózi jazıladı, kerek bolsa dúzetiń.",
   a_stop_busy: "Bul orında {n} ashıq daǵaza bar. Sonda da jasırılsın ba?",
@@ -122,15 +122,12 @@ export const ADMIN = {
   a_find: "Telefon yamasa mashina nomeri", a_block: "Bloklaw", a_unblock: "Bloktan shıǵarıw", a_block_q: "{u} bloklansın ba?", a_block_d: "Ashıq daǵazaları jabıladı. Usı nomer hám Telegram akkauntı menen qosımshaǵa kire almaydı.", a_block_yes: "Awa, bloklaw",
   a_block_ok: "Bloklandı", a_unblock_ok: "Bloktan shıǵarıldı",
   a_blocked: "Bloklanǵan", a_open_n: "{n} ashıq daǵaza", a_rep_n: "{n} shaǵım", a_rep_of: "Usı adam haqqında: {n} shaǵım", a_done: "Kórildi",
-  a_g_pending: "Kútip tur", a_g_active: "Qosılǵan", a_g_off: "Óshirilgen", a_g_removed: "Bot shıǵarılǵan", a_g_d: "Bot usı toparǵa qosıldı. Tastıyıqlasańız, taksi daǵazaları toparǵa da shıǵadı.",
-  a_g_no: "Biykar etiw", a_g_yes: "Tastıyıqlaw", a_g_stop: "Óshirip qoyıw", a_g_on: "Qosıw", a_del: "Óshiriw", a_add_route: "Jónelis qosıw", a_both: "Eki tárepke de",
   a_dur: "Daǵazanıń ózi jabılıwı", a_dur_d: "Orın yamasa adam sanı usı waqıt ishinde ózgermese, daǵaza jabıladı.",
   a_warn: "Bottıń sorawı", a_warn_d: "Jabılıwına usınsha waqıt qalǵanda bot «Ele orın bar ma?» dep soraydı.", a_min: "minut",
   a_yesterday: "Keshe",
   a_l_block: "Paydalanıwshı bloklandı", a_l_unblock: "Paydalanıwshı bloktan shıǵarıldı", a_l_report: "Shaǵım kórildi",
   a_l_stop_new: "Bándirgi qosıldı", a_l_stop_edit: "Bándirgi dúzetildi", a_l_stop_on: "Bándirgi kórsetildi", a_l_stop_off: "Bándirgi jasırıldı",
   a_l_district_edit: "Rayon dúzetildi", a_l_district_on: "Rayon qosıldı", a_l_district_off: "Rayon jasırıldı",
-  a_l_group_active: "Topar tastıyıqlandı", a_l_group_off: "Topar óshirip qoyıldı", a_l_group_edit: "Topar álipbesi ózgerdi", a_l_route_on: "Jónelis qosıldı", a_l_route_off: "Jónelis óshirildi",
   a_l_settings: "Sazlaw ózgerdi",
 } as const;
 

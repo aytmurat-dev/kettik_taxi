@@ -57,10 +57,8 @@ To’lgan e’lon ro’yxatdan darhol tushadi, lekin haydovchi −1 bossa, mudda
   + Cron · har daqiqa: muddatlar
 + Mini app · ro'yxat, e'lon, admin
 + Bot chati · +1/−1, xabarnomalar
-+ Taksi guruhlari · yangilanib turuvchi post
 + Mini app ↔ Worker: API, jonli
 + Bot chati ↔ Worker: webhook
-+ Worker → Taksi guruhlari: post, tahrir
 + Worker ↔ Durable Object
 + Worker ↔ D1 baza
 + Cron → Worker
@@ -111,8 +109,7 @@ D1 bepul tarifda [kuniga 5 million qator o’qish va 100 000 qator yozish](https
 | stops | Bekat nomi (Latin, Kirill), tumani, tartibi | O’chirilmaydi, faqat yashiriladi |
 | posts | E’lon turi, qayerdan, qayerga, narx, vaqt, jami va bo’sh o’rin, necha kishi, holat, tugash vaqti | Haydovchida 1 ta “Hozir” va 1 ta rejalashtirilgan, yo’lovchida 1 ta ochiq e’lon |
 | post\_events | Kim, qachon, nima qildi (+1, −1, uzaytirdi, yopdi) | Har amal kaliti takrorlanmaydi |
-| groups | Ulangan guruhlar va ularning yo’nalishlari | Faqat admin yoqadi |
-| group\_messages | Qaysi e’lon qaysi guruhda qaysi xabar | Postni tahrirlash uchun |
+| bot\_messages | E’lon egasining bot chatidagi xabari | Uni tahrirlash uchun |
 | reports | Shikoyatlar | Bir odam bir e’longa bir marta |
 | outbox | Yuborilishi kerak bo’lgan bot xabarlari | Xato bo’lsa qayta uriniladi |
 | settings | Muddat (90 daqiqa), ogohlantirish (15 daqiqa) va boshqalar | Faqat admin o’zgartiradi |
@@ -138,7 +135,6 @@ D1 bepul tarifda [kuniga 5 million qator o’qish va 100 000 qator yozish](https
 - [ ] Birinchi yo’nalish bekatlari: Nókis va Kegeyli, har birida 3–4 ta joy
 - [ ] Bekat nomlarini Latin va Kirillda yozish
 - [x] Ko’p uchraydigan mashina markalari va ranglari ro’yxati
-- [ ] Botni qo’shish mumkin bo’lgan 1–2 ta guruh admini bilan kelishish
 
 ### Stage 0.3. Ekranlar
 
@@ -317,9 +313,11 @@ D1 bepul tarifda [kuniga 5 million qator o’qish va 100 000 qator yozish](https
 
 **Tugadi, agar:** sinovda 90 daqiqa o’rniga 3 daqiqa qo’yilganda so’rov, uzaytirish va yopilish to’g’ri ishlasa, hech kimga bir xil xabar ikki marta bormasa.
 
-## Faza 5. Guruhlar va himoya
+## Faza 5. Himoya
 
 ### Stage 5.1. Guruhga post
+
+**2026-12-25: olib tashlandi.** Kettik guruhlar o’rniga ishlaydi, shuning uchun bot guruhga hech narsa yozmaydi.
 
 - [x] Bot guruhga qo’shilganda admin panelida “Tasdiqlash kutilmoqda” bo’lib chiqadi
 - [x] Admin guruhni yoqadi va unga yo’nalishlarni biriktiradi
@@ -352,7 +350,7 @@ D1 bepul tarifda [kuniga 5 million qator o’qish va 100 000 qator yozish](https
 - [x] Limit tugasa: “Xizmat 05:00 da tiklanadi” sahifasi va oxirgi saqlangan ro’yxat
 - [x] Yangi tuman yoqilayotganda sarf 50% dan yuqori bo’lsa, ogohlantirish chiqadi
 
-**Tugadi, agar:** guruhdagi post o’rin sonini to’g’ri ko’rsatib tursa, bloklangan odam boshqa akkauntda o’sha raqam bilan ro’yxatdan o’ta olmasa.
+**Tugadi, agar:** bloklangan odam boshqa akkauntda o’sha raqam bilan ro’yxatdan o’ta olmasa.
 
 ## Faza 6. Sinov va ishga tushirish
 
@@ -382,7 +380,6 @@ D1 bepul tarifda [kuniga 5 million qator o’qish va 100 000 qator yozish](https
 
 ### Stage 6.4. Ochiq ishga tushirish
 
-- [ ] 1–2 ta guruhga ulash
 - [ ] Taksi turadigan joylar va mashinalarga QR kod
 - [ ] Haydovchi va yo’lovchi uchun qisqa video qo’llanma
 - [ ] Nókis–Kegeyli barqaror ishlagach, faqat kerakli tumanlarni birma-bir yoqish. Shart: bekatlar va haydovchilar tayyor, kunlik limit sarfi 50% dan past
@@ -396,10 +393,9 @@ D1 bepul tarifda [kuniga 5 million qator o’qish va 100 000 qator yozish](https
 | Xatar | Oldini olish |
 | --- | --- |
 | Haydovchi o’rin sonini yangilamaydi | Tugmalar bot chatida, 15 daqiqa qolganda so’rov, 1,5 soatda o’zi yopiladi |
-| Boshida ro’yxat bo’sh | Bitta yo’nalish, avval haydovchilar, guruhlarga post |
+| Boshida ro’yxat bo’sh | Bitta yo’nalish, avval haydovchilar, QR kod |
 | Soxta haydovchi (tasdiq yo’q) | Telegram tasdiqlagan raqam, shikoyat, blok |
 | Yo’lovchi raqami begonaga tushadi | Raqam faqat haydovchiga, so’ralganda va cheklov bilan |
-| Guruh admini botni chiqarib yuboradi | Oldindan kelishuv; ilova guruhsiz ham ishlaydi |
 | Bepul tarif chegarasi tugaydi | Sarfni kuzatish, xabarnomalarni kamaytirish, yangi tuman yoqmaslik |
 | Yo’lovchi tashish va shaxsiy ma’lumot bo’yicha qonun talablari | Ochiq ishga tushirishdan oldin yurist bilan tekshirish |
 
@@ -408,7 +404,6 @@ D1 bepul tarifda [kuniga 5 million qator o’qish va 100 000 qator yozish](https
 - [ ] Bot nomi: Kettik (Кеттик). Username bo’shligi BotFather’da tekshiriladi.
 - [ ] Nókis va Kegeylidagi aniq bekatlar qaysilar?
 - [ ] Admin kimlar bo’ladi?
-- [ ] Qaysi guruhlarga bot qo’shiladi?
 - [x] Yo’lovchi raqami faqat haydovchilarga ko’rinishi ma’qulmi? Ha, tasdiqlandi (2026-12-23).
 - [x] Aniq soatli e’londa 1,5 soat jo’nash vaqtidan hisoblanishi ma’qulmi? Ha, tasdiqlandi (2026-12-23).
 

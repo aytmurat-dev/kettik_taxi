@@ -8,14 +8,7 @@ import { checkUsage } from "../worker/usage";
 import { ADMIN, admin, api, boot, clock, contact, drain, driver, hook, live, need, op, passenger, phoneOf, press, request, stops, taxi, telegram } from "./helpers";
 
 beforeEach(async () => { await admin(); await stops(); });
-const G = -100500;
 const at = (ts: number) => { clock(ts); return tick(env, ts); };
-const group = async () => {
-  await hook({ my_chat_member: { chat: { id: G, type: "supergroup", title: "Taksi" }, from: { id: 5, is_bot: false, first_name: "x" }, date: 1, old_chat_member: { status: "left", user: { id: 123456, is_bot: true, first_name: "b" } }, new_chat_member: { status: "member", user: { id: 123456, is_bot: true, first_name: "b" } } } });
-  await api(ADMIN, "PATCH", `/admin/groups/${G}`, { status: "active" });
-  await api(ADMIN, "POST", `/admin/groups/${G}/routes`, { from: 1, to: 2, both: true });
-};
-
 describe("Faza 3: jonli ro'yxat", () => {
   it("o'zgarishlar darhol keladi, faqat tanlangan yo'nalishda, raqamsiz", async () => {
     await driver(1); await passenger(2); await passenger(3);
@@ -35,8 +28,8 @@ describe("Faza 3: jonli ro'yxat", () => {
     await evictDurableObject(hub(env));
     await op(1, post.id, "take");
     await a.wait("up", (m) => m.p.free === 3);
-    const b = await live(1, undefined, { focus: post.id });
-    expect((await b.wait("snap")).focus).toMatchObject({ id: post.id, free: 3 });
+    const b = await live(1);
+    expect((await b.wait("snap")).posts).toMatchObject([{ id: post.id, free: 3 }]);
   });
   it("bekat o'zgarsa ochiq ilovalar xabar oladi", async () => {
     await passenger(2); const a = await live(2);
@@ -136,47 +129,20 @@ await runInDurableObject(sender(env), async (_, st) => { await st.storage.delete
   });
 });
 
-describe("Faza 5: guruhlar va himoya", () => {
-  it("guruh posti: raqamsiz, son yangilanadi, TOLDI, Jabıldı", async () => {
-    await group(); await driver(1); const { post } = (await taxi(1)).data; await drain();
-    const s = telegram.of("sendMessage", G);
-    expect(s).toHaveLength(1);
-    expect(s[0].body.text).not.toMatch(/99890/);
-    expect(s[0].body.reply_markup.inline_keyboard[0][0].url).toBe(`https://t.me/kettik_local_bot?startapp=p${post.id}`);
-    const next = async () => { await env.DB.prepare("UPDATE group_messages SET next_at = 0").run(); await sender(env).kick(); await drain(); return telegram.of("editMessageText", G).at(-1)?.body; };
-    await op(1, post.id, "take"); await op(1, post.id, "take");
-    expect((await next()).text).toContain("2 orın qaldı");
-    await op(1, post.id, "fill"); expect((await next()).text).toContain("TOLDI");
-    await op(1, post.id, "depart"); const last = await next();
-    expect(last.text).toContain("Jabıldı"); expect(last.reply_markup.inline_keyboard).toEqual([]);
+describe("Faza 5: himoya", () => {
+  it("guruhga qo'shilsa bot hech narsa yozmaydi", async () => {
+    const G = -100500, me = { id: 123456, is_bot: true, first_name: "b" };
+    await hook({ my_chat_member: { chat: { id: G, type: "supergroup", title: "Taksi" }, from: { id: 5, is_bot: false, first_name: "x" }, date: 1, old_chat_member: { status: "left", user: me }, new_chat_member: { status: "member", user: me } } });
+    await driver(1); await taxi(1); await drain();
+    expect(telegram.of("sendMessage", 1).at(-1)!.body.text).toContain("4 orın qaldı");
+    expect(telegram.calls.filter((c) => Number(c.body.chat_id) === G || Number(c.body.chat_id) === ADMIN)).toEqual([]);
   });
-  it("tasdiqlanmagan guruhga yuborilmaydi; daqiqasiga 18 tadan oshmaydi", async () => {
-    await group();
-    for (let i = 1; i <= 22; i++) { await driver(i); }
-    for (let i = 1; i <= 22; i++) await taxi(i);
-    await drain();
-    expect(telegram.of("sendMessage", G).length).toBe(18);
-    await api(ADMIN, "PATCH", `/admin/groups/${G}`, { status: "off" });
-    await driver(30); await taxi(30); await drain();
-    expect(telegram.of("sendMessage", G).length).toBe(18);
-  });
-  it("post o'chirilgan yoki bot chiqarilgan bo'lsa tizim to'xtamaydi", async () => {
-    await group(); await driver(1); const { post } = (await taxi(1)).data; await drain();
-    telegram.reply = (c) => (Number(c.body.chat_id) === G ? { ok: false, error_code: 400, description: "Bad Request: message to edit not found" } : null);
-    await env.DB.prepare("UPDATE group_messages SET next_at = 0").run();
-    await op(1, post.id, "take"); await drain();
-    expect(telegram.of("editMessageText", 1).at(-1)!.body.text).toContain("3 orın");
-    telegram.reply = (c) => (Number(c.body.chat_id) === G ? { ok: false, error_code: 403, description: "Forbidden: bot was kicked from the supergroup chat" } : null);
-    await driver(2); await taxi(2); await drain();
-    expect((await api(ADMIN, "GET", "/admin/groups")).data[0].status).toBe("removed");
-  });
-  it("guruh superguruhga aylansa ochiq e'lon yangi ID ga o'tadi", async () => {
-    const N = -100900;
-    await group(); await driver(1); const { post } = (await taxi(1)).data; await drain();
-    await hook({ message: { message_id: 9, date: 1, chat: { id: G, type: "group", title: "Taksi" }, from: { id: 5, is_bot: false, first_name: "x" }, migrate_to_chat_id: N } });
-    await env.DB.prepare("UPDATE group_messages SET next_at = 0").run(); await op(1, post.id, "take"); await drain();
-    expect(telegram.of("sendMessage", N).at(-1)!.body.text).toContain("3 orın qaldı");
-    expect((await api(ADMIN, "GET", "/admin/groups")).data).toMatchObject([{ chatId: N, routes: [{ from: 1, to: 2 }, { from: 2, to: 1 }] }]);
+  it("bot chatidagi xabar o'chirilgan bo'lsa tizim to'xtamaydi", async () => {
+    await driver(1); await driver(2); const a = (await taxi(1)).data.post, b = (await taxi(2)).data.post; await drain();
+    telegram.reply = (c) => (c.method === "editMessageText" && Number(c.body.chat_id) === 1 ? { ok: false, error_code: 400, description: "Bad Request: message to edit not found" } : null);
+    await op(1, a.id, "take"); await op(2, b.id, "take"); await drain();
+    expect(telegram.of("editMessageText", 2).at(-1)!.body.text).toContain("3 orın qaldı");
+    expect(await env.DB.prepare("SELECT count(*) AS n FROM bot_messages WHERE want_rev > shown_rev").first("n")).toBe(0);
   });
   it("blok: ID va raqamga birga, ochiq e'lon yopiladi, ulanish uziladi", async () => {
     await driver(1); await passenger(2); const { post } = (await taxi(1)).data;
@@ -236,16 +202,16 @@ describe("Faza 5: guruhlar va himoya", () => {
 });
 
 describe("yozish byudjeti", () => {
-  it("yangi e'lon 15 qatordan, +1/−1 7 qatordan oshmaydi (bot chati va guruh posti bilan)", async () => {
-    await group(); await driver(1);
+  it("yangi e'lon 15 qatordan, +1/−1 7 qatordan oshmaydi (bot chati bilan)", async () => {
+    await driver(1);
     let rows = 0;
     const add = (r: D1Result) => { rows += r.meta.rows_written; return r; };
     const DB = { prepare: (q: string) => env.DB.prepare(q), batch: async (l: D1PreparedStatement[]) => (await env.DB.batch(l)).map(add) } as unknown as D1Database;
     const now = nowSec(), e = { ...env, DB };
     const { row } = await createPost(e, 1, parseNewPost({ kind: "now", fromStop: 1, toStop: 3, seats: 4 }, now), now);
     console.log("yangi e'lon:", rows); expect(rows).toBeGreaterThan(3); expect(rows).toBeLessThanOrEqual(15);
-    // Bot va guruh xabari e'lon bilan bitta tranzaksiyada yoziladi: birinchi batch o'tsa, hammasi bor
-    expect((await env.DB.prepare("SELECT chat_id FROM group_messages WHERE post_id = ? ORDER BY chat_id").bind(row.id).all()).results).toEqual([{ chat_id: G }, { chat_id: 1 }]);
+    // Bot xabari e'lon bilan bitta tranzaksiyada yoziladi: birinchi batch o'tsa, u ham bor
+    expect((await env.DB.prepare("SELECT chat_id FROM bot_messages WHERE post_id = ?").bind(row.id).all()).results).toEqual([{ chat_id: 1 }]);
     rows = 0; await applyOp(e, 1, row.id, "take", "budget-key");
     console.log("+1:", rows); expect(rows).toBeLessThanOrEqual(7);
   });

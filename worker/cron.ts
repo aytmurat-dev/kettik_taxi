@@ -15,11 +15,11 @@ export async function tick(env: Env, now = nowSec()) {
       WHERE ${LISTED} AND p.expires_at > ?1 AND p.expires_at <= ?1 + ${WARN} AND u.bot_ok = 1`).bind(now),
     db.prepare(`${ADD} SELECT p.owner_id, 'expired', 2, json_object('post', p.id), 'exp:' || p.id, ?1, ?1 + 7200, ?1
       FROM posts p JOIN users u ON u.id = p.owner_id WHERE ${LISTED} AND p.expires_at <= ?1 AND u.bot_ok = 1`).bind(now),
-    db.prepare(`UPDATE group_messages SET want_rev = want_rev + 1 WHERE post_id IN (SELECT id FROM posts WHERE status <> 'closed' AND expires_at <= ?)`).bind(now),
+    db.prepare(`UPDATE bot_messages SET want_rev = want_rev + 1 WHERE post_id IN (SELECT id FROM posts WHERE status <> 'closed' AND expires_at <= ?)`).bind(now),
     db.prepare(`UPDATE posts SET status = 'closed', close_reason = 'expired', rev = rev + 1, updated_at = ?1, last_key = NULL
       WHERE status <> 'closed' AND expires_at <= ?1 RETURNING id`).bind(now),
     db.prepare(`SELECT EXISTS (SELECT 1 FROM outbox WHERE status = 'pending' AND not_before <= ?1 AND expires_at > ?1)
-      OR EXISTS (SELECT 1 FROM group_messages WHERE want_rev > shown_rev AND next_at <= ?1) AS due`).bind(now),
+      OR EXISTS (SELECT 1 FROM bot_messages WHERE want_rev > shown_rev AND next_at <= ?1) AS due`).bind(now),
   ]);
   const closed = (res[3].results as { id: number }[]).map((r) => r.id);
   if (closed.length) await publish(env, await loadRows(env, closed));

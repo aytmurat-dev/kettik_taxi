@@ -37,9 +37,9 @@ export interface Boot {
 
 /** Yo'nalish filtri. Server faqat tuman bo'yicha saralaydi, qolgani telefonda. */
 export interface Route { fd: number | null; td: number | null }
-export type ClientMsg = { t: "sub"; r: Route; focus?: number };
+export type ClientMsg = { t: "sub"; r: Route };
 export type ServerMsg =
-  | { t: "snap"; posts: Post[]; now: number; focus?: Post | null }
+  | { t: "snap"; posts: Post[]; now: number }
   | { t: "up"; p: Post }
   | { t: "del"; id: number }
   | { t: "mine"; p: MyPost }

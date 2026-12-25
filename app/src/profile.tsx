@@ -140,7 +140,6 @@ function PhoneSheet({ onClose }: { onClose: () => void }) {
 
 // Alifbo nomlari har doim o'z yozuvida turadi, shuning uchun shared/texts.ts da emas
 const ALPHA: Record<Alphabet, [string, string, string]> = { lat: ["Latınsha", "Qosımsha latın álipbesinde", "Á"], cyr: ["Кириллше", "Қосымша кирилл әлипбесинде", "Ә"] };
-export const alphaOptions: [Alphabet, string][] = [["lat", ALPHA.lat[0]], ["cyr", ALPHA.cyr[0]]];
 
 const PassengerArt = () => (
   <svg width="150" viewBox="0 0 160 160" class="fill-navy" aria-hidden="true">

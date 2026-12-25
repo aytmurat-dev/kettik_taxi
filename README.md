@@ -33,7 +33,7 @@ npm run load     # 200 ta jonli ulanish
 
 Avval sinov (`staging`), keyin xuddi shu qadamlar asosiy muhit (`production`) uchun.
 
-1. **BotFather.** Ikkita bot oching. Har birida Bot Settings → Configure Mini App bo'limida Main Mini App'ni yoqing va 3-qadamdagi `APP_URL` manzilini yozing. Usiz guruhdagi «Ashıw» tugmasi ishlamaydi.
+1. **BotFather.** Ikkita bot oching. Har birida Bot Settings → Configure Mini App bo'limida Main Mini App'ni yoqing va 3-qadamdagi `APP_URL` manzilini yozing. Usiz QR kod ilovani ochmaydi. Bot Settings → Allow Groups? ni o'chiring: bot guruhlar bilan ishlamaydi.
 2. **Cloudflare.** Yangi hisob oching (bepul tarif, ikki bosqichli himoya), keyin:
    ```sh
    npx wrangler login

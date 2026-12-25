@@ -101,7 +101,7 @@ export async function drain(max = 40) {
     await new Promise((r) => setTimeout(r, 15));
   }
 }
-export async function live(id: number, r: { fd: number | null; td: number | null } = { fd: null, td: null }, extra: object = {}) {
+export async function live(id: number, r: { fd: number | null; td: number | null } = { fd: null, td: null }) {
   const b64 = btoa(await initData(id)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=/g, "");
   const res = await request(new Request("https://x/api/live", { headers: { upgrade: "websocket", "sec-websocket-protocol": `kettik, ${b64}` } }));
   const msgs: ServerMsg[] = [];
@@ -117,7 +117,7 @@ export async function live(id: number, r: { fd: number | null; td: number | null
     }
     throw new Error(`"${t}" kelmadi: ${JSON.stringify(msgs)}`);
   };
-  ws.send(JSON.stringify({ t: "sub", r, ...extra }));
+  ws.send(JSON.stringify({ t: "sub", r }));
   await wait("snap");
   return { status: res.status, msgs, ws, wait };
 }
