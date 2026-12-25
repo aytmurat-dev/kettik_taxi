@@ -65,7 +65,9 @@ export class Sender extends DurableObject<Env> {
   async alert(ids: number[], key: string, stamp: string, text: string) {
     if (!ids.length || (await this.ctx.storage.get(`alert:${key}`)) === stamp) return;
     await this.ctx.storage.put(`alert:${key}`, stamp);
-    await each(ids, async (id) => { const r = await tg(this.env, "sendMessage", message(id, { text })); if (!r.ok) console.error("alert", r.code, r.description); });
+    let down = 0;
+    await each(ids, async (id) => { const r = await tg(this.env, "sendMessage", message(id, { text })); if (!r.ok) { console.error("alert", r.code, r.description); if (r.code === 0 || r.code >= 500) down++; } });
+    if (down === ids.length) await this.ctx.storage.delete(`alert:${key}`); // Telegram javob bermadi: keyingi xatoda yana urinadi
   }
 
   // Parallel javoblarda qisqa pauza uzunini bosmaydi

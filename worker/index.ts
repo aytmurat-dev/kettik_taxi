@@ -15,7 +15,7 @@ app.route("/api", api);
 
 app.post("/bot/webhook", async (c) => {
   if (!(await sameSecret(c.req.header("x-telegram-bot-api-secret-token") ?? "", c.env.WEBHOOK_SECRET))) return c.body(null, 401);
-  return handleWebhook(c.env, (p) => c.executionCtx.waitUntil(p))(c.req.raw);
+  return handleWebhook(c.env, (p) => c.executionCtx.waitUntil(p.catch((e) => report(c.env, "bot", e))))(c.req.raw);
 });
 // Joylangandan keyin bir marta: webhook, menyu tugmasi, buyruqlar. SETUP_KEY bo'lsa, webhook kalitini qo'lda yozish kerak emas
 app.post("/bot/setup", async (c) => {
