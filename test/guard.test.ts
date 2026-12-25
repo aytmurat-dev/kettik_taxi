@@ -99,9 +99,11 @@ describe("xato yo'li", () => {
     const m = telegram.of("sendMessage", ADMIN); expect(m).toHaveLength(1);
     expect(m[0].body.text).toMatch(/GET \/api\/boot\nD1_ERROR: {2}x /);
   });
-  it("kunlik limit tugasa: 503, adminga yozilmaydi", async () => {
-    expect(await open("D1_ERROR: exceeded the daily row read limit")).toEqual([503, "limit"]); await drain();
-    expect(telegram.of("sendMessage", ADMIN)).toHaveLength(0);
+  it("kunlik limit tugasa: 503, adminga kuniga bitta xabar bazasiz boradi", async () => {
+    expect(await open("D1_ERROR: exceeded the daily row read limit")).toEqual([503, "limit"]); await open("D1_ERROR: exceeded the daily row read limit"); await drain();
+    // Baza yopiq bo'lsa ham admin xizmat to'xtaganini biladi: navbat o'rniga Sender'ning o'zi yuboradi
+    expect(telegram.of("sendMessage", ADMIN).map((c) => c.body.text)).toEqual([expect.stringContaining("limit tawsıldı")]);
+    expect(await env.DB.prepare("SELECT count(*) AS n FROM outbox").first("n")).toBe(0);
     expect(isLimitError(new Error("Network connection lost."))).toBe(false);
   });
 });

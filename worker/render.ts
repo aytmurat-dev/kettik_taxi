@@ -1,7 +1,7 @@
 import { InlineKeyboard } from "grammy";
 import { showPlate } from "../shared/rules";
-import { APP, bt, colorText, placeName, priceText, tr, whenText } from "../shared/texts";
-import { timeOf } from "../shared/time";
+import { APP, bt, colorText, placeName, priceText, tr } from "../shared/texts";
+import { dateOf, timeOf } from "../shared/time";
 import type { Alphabet } from "../shared/types";
 import type { Env } from "./env";
 import { SELECT_POST, type Row } from "./posts";
@@ -19,13 +19,15 @@ export async function loadForBot(env: Env, ids: number[]): Promise<{ rows: Map<n
   return { rows: byId<Row>(p), places: { d: byId<Place>(d), s: byId<Place>(s) } };
 }
 export const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-const when = (r: Row, a: Alphabet | null, now: number) =>
-  whenText(r.depart_at, now, { now: bt(a, r.kind === "pass" ? "now_p" : "now"), today: bt(a, "today"), tomorrow: bt(a, "tomorrow") });
+/** Chatdagi xabar ertasiga ham turadi: "Erteń" emas, sananing o'zi yoziladi */
+const when = (r: Row, a: Alphabet | null) =>
+  r.depart_at === null ? bt(a, r.kind === "pass" ? "now_p" : "now") : `${dateOf(r.depart_at).split("-").slice(1).reverse().join(".")} ${timeOf(r.depart_at)}`;
 const route = (r: Row, a: Alphabet | null, m: PlaceMap) =>
   `<b>${esc(placeName(m.d.get(r.from_district), a))} → ${esc(placeName(m.d.get(r.to_district), a))}</b>\n📍 ${r.door ? tr(APP.door, a) : `${esc(placeName(m.s.get(r.from_stop), a))} → ${esc(placeName(m.s.get(r.to_stop), a))}`}`;
+const head = (r: Row, a: Alphabet | null, m: PlaceMap) => `${r.kind === "pass" ? "🙋" : "🚕"} ${route(r, a, m)}\n🕐 ${when(r, a)}`;
 
 export function postText(r: Row, a: Alphabet | null, m: PlaceMap, now: number): string {
-  const lines = [`${r.kind === "pass" ? "🙋" : "🚕"} ${route(r, a, m)}`, `🕐 ${when(r, a, now)}`];
+  const lines = [head(r, a, m)];
   const closed = r.status === "closed" || r.expires_at <= now;
   if (r.kind === "pass") lines.push(`👥 ${bt(a, "people", { n: r.people })}`);
   else {
@@ -56,12 +58,13 @@ export function controlPost(env: Env, r: Row, m: PlaceMap, now: number) {
   return { text, kb };
 }
 
-export function askMessage(r: Row) {
+export function askMessage(r: Row, m: PlaceMap) {
   const a = r.alphabet, kb = new InlineKeyboard().text(bt(a, "b_extend"), `extend:${r.id}:${r.expires_at}`).row();
   if (r.kind === "pass") kb.text(bt(a, "b_found"), `found:${r.id}:${r.rev}`);
   else kb.text(bt(a, "b_full"), `fill:${r.id}:x${r.expires_at}`);
   kb.text(bt(a, "b_close"), `close:${r.id}:${r.rev}`);
-  return { text: bt(a, r.kind === "pass" ? "ask_p" : "ask_d", { t: timeOf(r.expires_at) }), kb };
+  // Haydovchining ikkita ochiq e'loni bo'lishi mumkin: qaysi biri haqida ekani yoziladi
+  return { text: `${bt(a, r.kind === "pass" ? "ask_p" : "ask_d", { t: timeOf(r.expires_at) })}\n\n${head(r, a, m)}`, kb };
 }
 export function expiredMessage(env: Env, r: Row, m: PlaceMap) {
   return {

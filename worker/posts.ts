@@ -1,7 +1,8 @@
 import { LIMITS, clean, int } from "../shared/rules";
 import { DAY, dateOf, toTs } from "../shared/time";
 import type { MyPost, Op, Post, PostKind, PostStatus } from "../shared/types";
-import { ApiError, errText, hub, isLimitError, nowSec, sender, type Env } from "./env";
+import { ApiError, hub, nowSec, sender, type Env } from "./env";
+import { report } from "./usage";
 
 /** Bazadagi e'lon, egasi va mashinasi bilan */
 export interface Row {
@@ -43,7 +44,7 @@ export async function publish(env: Env, rows: Row[]) {
     hub(env).apply(rows).catch(() => hub(env).apply(rows)), // bir marta qayta urinish; qolganini cron tenglaydi
     sender(env).kick(),
   ]);
-  if (live.status === "rejected" && !isLimitError(live.reason)) console.error("hub.apply", errText(live.reason));
+  if (live.status === "rejected") await report(env, "hub.apply", live.reason);
 }
 
 export const loadRows = async (env: Env, ids: number[]) =>
@@ -136,7 +137,7 @@ export async function createPost(env: Env, uid: number, p: NewPost, now = nowSec
   ]);
   const expired = (res[1].results as { id: number }[]).map((r) => r.id);
   // Yangi e'lon bazada: eskisini tarqatishdagi xato uning javobini buzmasin, qolganini cron tenglaydi
-  if (expired.length) await loadRows(env, expired).then((rows) => publish(env, rows)).catch((e) => console.error("expired", errText(e)));
+  if (expired.length) await loadRows(env, expired).then((rows) => publish(env, rows)).catch((e) => report(env, "expired", e));
   const row = res[3].results[0] as unknown as Row | undefined;
   if (!row) {
     const u = res[4].results[0] as { n: number; blocked: number; may: number } | undefined;

@@ -1,6 +1,6 @@
 import { Component } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { REASONS, showPhone } from "../../shared/rules";
+import { LIMITS, REASONS, showPhone } from "../../shared/rules";
 import { colorText, type AppKey } from "../../shared/texts";
 import { dateOf, timeOf } from "../../shared/time";
 import type { Places, Post } from "../../shared/types";
@@ -178,6 +178,7 @@ export function List({ notice }: { notice?: preact.ComponentChildren }) {
     <Page>
       {notice}
       <Choice fit label={t("when")} value={sched ? "sched" : "now"} onPick={(k) => setSched(k === "sched")} options={[["now", `${t("now")} (${some(false).length})`], ["sched", `${t("sched")} (${some(true).length})`]]} />
+      {S.posts.size >= LIMITS.list && (f.fd === null || f.td === null) && <p class="mx-1.5 text-[15px] text-dim text-pretty">{t("many", { n: LIMITS.list })}</p>}
       {shown.slice(0, lim).map((p) => <PostCard key={p.id} p={p} day={day} places={S.places} move={leaving.has(p.id) ? "a-gone" : arrived.has(p.id) ? "a-new" : ""} />)}
       {more && <div ref={end} />}
       {!shown.length && (wait ? <Skeleton /> : (

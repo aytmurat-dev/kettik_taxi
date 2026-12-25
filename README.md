@@ -49,8 +49,8 @@ Avval sinov (`staging`), keyin xuddi shu qadamlar asosiy muhit (`production`) uc
    npx wrangler secret put ADMIN_IDS --env staging        # adminlarning Telegram ID'lari, vergul bilan
    npx wrangler secret put SETUP_KEY --env staging        # ixtiyoriy, faqat 6-qadam uchun: openssl rand -hex 32
    ```
-   `ADMIN_IDS` ilgari `wrangler.jsonc` da oddiy o'zgaruvchi edi. O'sha versiya joylangan muhitda shu nomli maxfiy kalitni qo'yib bo'lmaydi («binding name already in use»): avval 4-qadam bilan yangi versiyani joylang (eski o'zgaruvchi o'chadi), keyin kalitni kiriting. Oraliqda ilova hamma uchun ishlaydi, faqat admin bo'limi va adminga xabarlar o'chiq turadi.
-6. **Botni ulash** (webhook, menyu tugmasi):
+   `ADMIN_IDS` ilgari `wrangler.jsonc` da oddiy o'zgaruvchi edi. O'sha versiya joylangan muhitda shu nomli maxfiy kalitni qo'yib bo'lmaydi («binding name already in use»): avval 4-qadam bilan yangi versiyani joylang (eski o'zgaruvchi o'chadi), keyin kalitni kiriting. Oraliqda ilova hamma uchun ishlaydi, faqat admin bo'limi va adminga xabarlar o'chiq turadi. 6-qadam esa `ADMIN_IDS` kiritilgandan keyin bajariladi: usiz sozlash rad etiladi va webhook'ga tegilmaydi.
+6. **Botni ulash** (webhook, menyu tugmasi). Avval 5-qadamdagi `BOT_TOKEN`, `WEBHOOK_SECRET` va `ADMIN_IDS` kiritilgan bo'lsin; biror sozlama xato bo'lsa, javobda sababi yoziladi:
    ```sh
    read -rs KEY   # SETUP_KEY, u kiritilmagan bo'lsa WEBHOOK_SECRET; ekranda ko'rinmaydi
    printf 'x-setup-key: %s' "$KEY" | curl -X POST <APP_URL>/bot/setup -H @-; unset KEY

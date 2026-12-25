@@ -1,9 +1,11 @@
 import { hub, nowSec, sender, type Env } from "./env";
 import { LISTED, loadRows, publish } from "./posts";
+import { checkBot, checkUsage, tight } from "./usage";
 import { ACCUSED } from "./users";
-import { checkUsage } from "./usage";
 
 const WARN = "(SELECT CAST(value AS INTEGER) * 60 FROM settings WHERE key = 'warn')";
+// Limitning 90% i ishlatilgan bo'lsa, eslatmalar navbatga ham yozilmaydi. E'lon berish, +1/−1 va muddat ishlayveradi
+const ASK = `u.bot_ok = 1 AND NOT ${tight("date(?1, 'unixepoch')")}`;
 const ADD = "INSERT OR IGNORE INTO outbox (user_id, kind, prio, payload, dedupe, not_before, expires_at, created_at)";
 
 /** Har daqiqa: ogohlantirish va muddati tugaganlarni yopish. Bitta tranzaksiyada. */
@@ -13,9 +15,9 @@ export async function tick(env: Env, now = nowSec()) {
     // Har muddat uchun so'rov bir marta: kalitda tugash vaqti bor
     db.prepare(`${ADD} SELECT p.owner_id, 'ask', 1, json_object('post', p.id, 'exp', p.expires_at), 'ask:' || p.id || ':' || p.expires_at, ?1, p.expires_at, ?1
       FROM posts p JOIN users u ON u.id = p.owner_id
-      WHERE ${LISTED} AND p.expires_at > ?1 AND p.expires_at <= ?1 + ${WARN} AND u.bot_ok = 1`).bind(now),
+      WHERE ${LISTED} AND p.expires_at > ?1 AND p.expires_at <= ?1 + ${WARN} AND ${ASK}`).bind(now),
     db.prepare(`${ADD} SELECT p.owner_id, 'expired', 2, json_object('post', p.id), 'exp:' || p.id, ?1, ?1 + 7200, ?1
-      FROM posts p JOIN users u ON u.id = p.owner_id WHERE ${LISTED} AND p.expires_at <= ?1 AND u.bot_ok = 1`).bind(now),
+      FROM posts p JOIN users u ON u.id = p.owner_id WHERE ${LISTED} AND p.expires_at <= ?1 AND ${ASK}`).bind(now),
     db.prepare(`UPDATE bot_messages SET want_rev = want_rev + 1 WHERE post_id IN (SELECT id FROM posts WHERE status <> 'closed' AND expires_at <= ?)`).bind(now),
     db.prepare(`UPDATE posts SET status = 'closed', close_reason = 'expired', rev = rev + 1, updated_at = ?1, last_key = NULL
       WHERE status <> 'closed' AND expires_at <= ?1 RETURNING id`).bind(now),
@@ -55,6 +57,6 @@ export async function scheduled(env: Env, at: number) {
   await tick(env, at);
   const minute = Math.floor(at / 60) % 60;
   if (minute % 10 === 0) await hub(env).resync();
-  if (minute === 5) await checkUsage(env, at);
+  if (minute === 5) { await checkBot(env, at); await checkUsage(env, at); }
   if (minute === 35) await cleanup(env, at);
 }

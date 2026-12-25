@@ -4,8 +4,8 @@ import { api, type Ctx } from "./api";
 import { sameSecret } from "./auth";
 import { handleWebhook, setupBot } from "./bot";
 import { scheduled } from "./cron";
-import { ApiError, errText, isLimitError, type Env } from "./env";
-import { alertAdmins } from "./users";
+import { ApiError, errMsg, isLimitError, type Env } from "./env";
+import { report } from "./usage";
 
 export { Hub } from "./hub";
 export { Sender } from "./sender";
@@ -20,17 +20,9 @@ app.post("/bot/webhook", async (c) => {
 // Joylangandan keyin bir marta: webhook, menyu tugmasi, buyruqlar. SETUP_KEY bo'lsa, webhook kalitini qo'lda yozish kerak emas
 app.post("/bot/setup", async (c) => {
   if (!(await sameSecret(c.req.header("x-setup-key") ?? "", c.env.SETUP_KEY || c.env.WEBHOOK_SECRET))) return c.body(null, 401);
-  try { return c.json(await setupBot(c.env)); } catch (e) { return c.json({ error: e instanceof Error ? e.message : String(e) }, 500); }
+  try { return c.json(await setupBot(c.env)); } catch (e) { return c.json({ error: errMsg(e) }, 500); }
 });
 app.notFound((c) => c.json({ e: "bad" }, 404));
-
-/** Bir xil xato haqida adminga soatiga ko'pi bilan bir marta yoziladi */
-async function report(env: Env, where: string, e: unknown) {
-  const text = e instanceof Error ? e.message : String(e);
-  console.error(where, errText(e));
-  if (isLimitError(e)) return; // baza limiti tugagan: yozib bo'lmaydi, sarf ogohlantirishi alohida
-  await alertAdmins(env, `⚠️ Kettik (${env.ENVIRONMENT}): ${where}\n${text.slice(0, 500).replace(/[<>&]/g, " ")}`, `err:${where}:${text.slice(0, 60)}:${Math.floor(Date.now() / 3.6e6)}`).catch(() => {});
-}
 
 app.onError((e, c) => {
   if (e instanceof ApiError) return c.json({ e: e.code }, e.status);

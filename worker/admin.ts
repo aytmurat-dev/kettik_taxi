@@ -3,9 +3,9 @@ import { LIMITS, clean, int, normPlate, showPlate } from "../shared/rules";
 import { APP, type AppKey } from "../shared/texts";
 import { TZ, dateOf, utcDay } from "../shared/time";
 import type { Ctx } from "./api";
-import { ApiError, adminIds, body, errText, hub, nowSec, type Env } from "./env";
+import { ApiError, adminIds, body, hub, nowSec, type Env } from "./env";
 import { SELECT_POST, closeWith, publish, toMine, type Row } from "./posts";
-import { FREE, maxPct, type Usage } from "./usage";
+import { FREE, maxPct, report, type Usage } from "./usage";
 import { ACCUSED, SELECT_USER, type UserRow } from "./users";
 
 export const admin = new Hono<Ctx>();
@@ -25,7 +25,7 @@ const log = (env: Env, id: number, action: string, detail = "", user: number | n
 /** Bekat yoki tumanning o'zgarishi, jurnali va versiyasi birga yoziladi, keyin ochiq ilovalar ro'yxatni qayta yuklaydi */
 const changePlaces = async (c: Context<Ctx>, ...write: D1PreparedStatement[]) => {
   const res = await c.env.DB.batch([...write, c.env.DB.prepare("UPDATE settings SET value = CAST(value AS INTEGER) + 1 WHERE key = 'places_v'")]);
-  c.executionCtx.waitUntil(hub(c.env).placesChanged().catch((e) => console.error("places", errText(e))));
+  c.executionCtx.waitUntil(hub(c.env).placesChanged().catch((e) => report(c.env, "places", e)));
   return res;
 };
 const usageRow = (env: Env) => env.DB.prepare("SELECT value FROM settings WHERE key = 'usage'");

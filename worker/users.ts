@@ -1,6 +1,6 @@
 import { bt } from "../shared/texts";
 import type { Alphabet, Me } from "../shared/types";
-import { adminIds, nowSec, sender, type Env } from "./env";
+import { adminIds, hub, nowSec, sender, type Env } from "./env";
 import { closeWith, publish } from "./posts";
 
 export interface UserRow {
@@ -40,6 +40,7 @@ export async function setPhone(env: Env, id: number, name: string, phone: string
   const { rows } = await closeWith(env, has.id, "phone_moved", [...save, ...(has.bot_ok ? [textTo(env, [has.id], bt(has.alphabet, "phone_moved"), `moved:${id}:${now}`, 2, now)] : [])], now);
   await publish(env, rows);
   if (has.bot_ok) await sender(env).kick();
+  await hub(env).kickOut(has.id, "gone").catch(() => {}); // raqamsiz odam ro'yxatni ko'rmaydi
   return "ok";
 }
 

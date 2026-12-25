@@ -40,8 +40,11 @@ export const isLimitError = (e: unknown) => {
   return /exceeded.{0,60}(daily|free|limit|quota)|(daily|free).{0,60}(limit|quota).{0,40}exceed/i.test(s) && !/was reset|CPU time|memory limit/i.test(s);
 };
 
+const hide = (s: string) => s.replace(/\d{6,}:[\w-]{30,}/g, "<token>");
 /** Log uchun faqat matn: xato obyektining qo'shimcha maydonlarida bot tokeni va xabar egasining ma'lumoti bo'lishi mumkin */
-export const errText = (e: unknown) => (e instanceof Error ? e.stack ?? e.message : String(e)).replace(/\d{6,}:[\w-]{30,}/g, "<token>");
+export const errText = (e: unknown) => hide(e instanceof Error ? e.stack ?? e.message : String(e));
+/** Odamga ko'rsatiladigani: bitta qator, u ham tokensiz */
+export const errMsg = (e: unknown) => hide(e instanceof Error ? e.message : String(e));
 
 export class ApiError extends Error {
   constructor(public code: string, public status: 400 | 401 | 403 | 404 | 409 | 413 | 429 = 400) { super(code); }

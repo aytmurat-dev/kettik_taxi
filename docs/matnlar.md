@@ -43,6 +43,7 @@ Bu fayl avtomatik yaratiladi (`npm run texts`). Matnni o'zgartirish uchun `share
 | write_d | Daǵazańız ózi jabılsa, bot sizge xabar beredi. | Дағазаңыз өзи жабылса, бот сизге хабар береди. |
 | write_b | Ruqsat beriw | Руқсат бериў |
 | write_skip | Házir emes | Ҳәзир емес |
+| bot_off | Bot sizge jaza almay atır: daǵazańız jabılatuǵınında xabar kelmeydi. | Бот сизге жаза алмай атыр: дағазаңыз жабылатуғынында хабар келмейди. |
 | reg_car | Mashinańız | Машинаңыз |
 | car_brand | Markası | Маркасы |
 | car_brand_ph | Markasın jazıń | Маркасын жазың |
@@ -76,6 +77,7 @@ Bu fayl avtomatik yaratiladi (`npm run texts`). Matnni o'zgartirish uchun `share
 | to | Qay jerge | Қай жерге |
 | swap | Almastırıw | Алмастырыў |
 | all_routes | Barlıq jónelisler | Барлық жөнелислер |
+| many | Eń sońǵı {n} daǵaza kórsetildi. Basqaların kóriw ushın jónelisti tańlań. | Ең соңғы {n} дағаза көрсетилди. Басқаларын көриў ушын жөнелисти таңлаң. |
 | filter | Filtr | Филтр |
 | show_taxi | Kórsetiw: {n} taksi | Көрсетиў: {n} такси |
 | show_pass | Kórsetiw: {n} adam | Көрсетиў: {n} адам |
@@ -249,8 +251,6 @@ Bu fayl avtomatik yaratiladi (`npm run texts`). Matnni o'zgartirish uchun `share
 | plate_same | ⚠️ {p} mashina nomeri eki akkauntta tur: ID {a} hám ID {b}. | ⚠️ {p} машина номери еки аккаунтта тур: ЫД {a} ҳәм ЫД {b}. |
 | now | Házir, tolsa ketemen | Ҳәзир, толса кетемен |
 | now_p | Házir | Ҳәзир |
-| today | Búgin | Бүгин |
-| tomorrow | Erteń | Ертең |
 | deal | Kelisiledi | Келисиледи |
 | sum | {n} swm | {n} сўм |
 | left_n | {n} orın qaldı | {n} орын қалды |
@@ -272,7 +272,6 @@ Bu fayl avtomatik yaratiladi (`npm run texts`). Matnni o'zgartirish uchun `share
 | expired | Daǵaza waqtı tawsıldı hám jabıldı. | Дағаза ўақты таўсылды ҳәм жабылды. |
 | a_free | Bos orın: {n} | Бос орын: {n} |
 | a_full | Toldı | Толды |
-| a_dup | Qabıl etilgen | Қабыл етилген |
 | a_no | Orın sanı ózgermedi | Орын саны өзгермеди |
 | a_rate | Júdá kóp ózgerttińiz. Keyinirek qayta urınıń. | Жүдә көп өзгерттиңиз. Кейинирек қайта урының. |
 | a_gone | Daǵaza jabılǵan | Дағаза жабылған |

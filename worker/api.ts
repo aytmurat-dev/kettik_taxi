@@ -5,6 +5,7 @@ import { bt } from "../shared/texts";
 import { isMember, isRegistered, type Boot, type Places } from "../shared/types";
 import { admin } from "./admin";
 import { verifyInitData, type TgUser } from "./auth";
+import { botOn } from "./bot";
 import { ApiError, adminIds, body, hub, nowSec, type Env } from "./env";
 import { COUNT_DAY, LISTED, OPEN_OF, SELECT_POST, applyOp, closeWith, createPost, isOp, loadRows, opsDay, parseNewPost, publish, toMine, toPost, type Row } from "./posts";
 import { ACCUSED, SELECT_USER, alertAdmins, getUser, toMe, type UserRow } from "./users";
@@ -92,10 +93,11 @@ api.patch("/me", calm, daily, async (c) => {
   const name = "name" in b ? clean(b.name, LIMITS.nameLen) : u.name || clean(c.get("tg").first_name, LIMITS.nameLen);
   const role = "role" in b ? b.role : u.role, alphabet = "alphabet" in b ? b.alphabet : u.alphabet;
   if (!name || !["passenger", "driver", null].includes(role as string | null) || !["lat", "cyr", null].includes(alphabet as string | null)) throw new ApiError("bad");
+  if (b.botOk === true && !u.bot_ok) await botOn(c.env, u.id); // `bot_ok` ni ham shu yozadi
   // Faqat kelgan maydonlar yoziladi: shu orada boshqa so'rov yoki bot o'zgartirgani saqlanadi
   const write = c.env.DB.prepare(`UPDATE users SET name = iif(? OR name = '', ?, name), role = iif(?, ?, role), alphabet = iif(?, ?, alphabet),
-    bot_ok = iif(?, 1, bot_ok), deleted_at = NULL, ${COUNT_DAY} WHERE id = ?`)
-    .bind(+("name" in b), name, +("role" in b), role, +("alphabet" in b), alphabet, +(b.botOk === true), day, day, u.id);
+    deleted_at = NULL, ${COUNT_DAY} WHERE id = ?`)
+    .bind(+("name" in b), name, +("role" in b), role, +("alphabet" in b), alphabet, day, day, u.id);
   let me: UserRow;
   if (u.role && role !== u.role) {
     // Rol almashsa, eski roldagi ochiq e'lonlar yopiladi
@@ -150,6 +152,7 @@ api.delete("/me", calm, async (c) => {
       last_from = NULL, last_to = NULL, deleted_at = ? WHERE id = ?`).bind(now, u.id),
   ], now);
   await publish(c.env, rows);
+  await hub(c.env).kickOut(u.id, "gone").catch(() => {}); // boshqa qurilmalari; o'tmasa ham hisob o'chgan
   return c.json({ ok: true });
 });
 

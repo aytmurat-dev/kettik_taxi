@@ -7,7 +7,7 @@ import { EMPTY, S, alpha, call, fail, forget, go, openAds, restartLive, run, set
 import { allowWrite, haptic, shareContact } from "./tg";
 import { Brief, Btn, Card, Choice, Confirm, Flag, Full, Head, Icon, Loader, Logo, Page, Person, Sheet, Square, Stepper, Steps, Swatch, Title } from "./ui";
 
-const patchMe = async (b: Partial<Record<"name" | "role" | "alphabet" | "botOk", unknown>>) => {
+export const patchMe = async (b: Partial<Record<"name" | "role" | "alphabet" | "botOk", unknown>>) => {
   const me = await run(() => call<Me>("PATCH", "/me", b, 2));
   if (me) set({ me });
   return !!me;
