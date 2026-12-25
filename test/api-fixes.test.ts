@@ -304,7 +304,8 @@ describe("hisobni o'chirish va blok", () => {
     await api(1, "DELETE", "/me"); await api(1, "DELETE", "/me"); expect(await kept()).toBe(phoneOf(1));
     await api(ADMIN, "POST", "/admin/reports/done", { post: post.id, reporter: 2 }); expect(await kept()).toBeNull();
     await api(2, "DELETE", "/me"); expect(await one("SELECT phone_kept FROM users WHERE id = 2")).toBeNull();
-    await sql("UPDATE reports SET done = 0").run(); await cleanup(env, nowSec() + 29 * DAY); expect(await one("SELECT count(*) FROM users WHERE id = 1")).toBe(1);
+    await sql("UPDATE reports SET done = 0").run(); await cleanup(env, nowSec() + 2 * DAY); expect(await one("SELECT group_concat(id) FROM users WHERE id IN (1, 2)")).toBe("1");
+    await cleanup(env, nowSec() + 29 * DAY); expect(await one("SELECT count(*) FROM users WHERE id = 1")).toBe(1);
     await cleanup(env, nowSec() + 31 * DAY); expect(await one("SELECT count(*) FROM users WHERE id = 1")).toBe(0);
   });
   it("raqamsiz qayta ochilgan hisob yana o'chirilsa, saqlangan raqam yo'qolmaydi", async () => {

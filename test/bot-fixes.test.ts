@@ -55,6 +55,12 @@ describe("Telegram javobi", () => {
     await asked(); telegram.reply = () => new Response("<html>", { status: 200 }); await drain();
     expect((await one("SELECT status FROM outbox WHERE kind = 'ask'")).status).toBe("failed"); expect(asks()).toHaveLength(1);
   });
+  it("Telegram so'rovni yoki boshqaruv xabarini rad etsa, admin xabar oladi", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {}); const told = () => telegram.of("sendMessage", ADMIN).map((c) => c.body.text).join("\n");
+    const post = await asked(); telegram.reply = (c) => (c.body.chat_id === 1 ? { ok: false, error_code: 400, description: "Bad Request: xato" } : null);
+    await drain(); expect(told()).toMatch(/: sender\.send\nask: 400 Bad Request: xato/);
+    await op(1, post.id, "take"); await drain(); expect(told()).toMatch(/: sender\.mirror\n400 Bad Request: xato/);
+  });
   it("bir vaqtda ko'pi bilan 5 ta ulanish", async () => {
     for (let i = 1; i <= 12; i++) await env.DB.prepare("INSERT INTO outbox (user_id, kind, prio, payload, dedupe, not_before, expires_at, created_at) VALUES (?1, 'text', 0, '{\"text\":\"x\"}', ?1, 0, 9999999999, 0)").bind(i).run();
     let now = 0, max = 0;
