@@ -144,8 +144,8 @@ try {
   let asked = 0; p2.on("request", (r) => { if (r.url().includes("/api/")) asked++; });
   await hide(p2, true); await p2.evaluate(() => dispatchEvent(new Event("online"))); await sleep(400); assert.equal(asked, 0); await hide(p2, false); await sleep(400); assert.ok(asked > 0);
   // Sessiya eskirgan, Telegram skripti esa kelmagan: yopish tugmasi baribir ishlaydi
-  await p2.addInitScript(() => { window.TelegramWebviewProxy = { postEvent: (n) => { (window.__sent ??= []).push(n); } }; }); await p2.unroute("**/api/**"); await p2.route("**/api/**", (r) => r.fulfill({ status: 401, json: { e: "auth" } }));
-  await p2.reload({ waitUntil: "commit" }); await p2.getByRole("button", { name: "Qosımshanı jabıw" }).click(); assert.ok((await p2.evaluate(() => window.__sent)).includes("web_app_close")); await p2.close();
+  await p2.addInitScript(() => { const w = /** @type {any} */ (window); w.TelegramWebviewProxy = { postEvent: (/** @type {string} */ n) => { (w.__sent ??= []).push(n); } }; }); await p2.unroute("**/api/**"); await p2.route("**/api/**", (r) => r.fulfill({ status: 401, json: { e: "auth" } }));
+  await p2.reload({ waitUntil: "commit" }); await p2.getByRole("button", { name: "Qosımshanı jabıw" }).click(); assert.ok((await p2.evaluate(() => /** @type {any} */ (window).__sent)).includes("web_app_close")); await p2.close();
   p.page.on("request", (r) => { if (r.url().includes("/api/")) api++; }); p.page.on("websocket", () => api++);
   await p.page.reload(); await seats(p, 1).waitFor(); await sleep(1500); console.log(`  server so'rovlari: ${api}`); assert.ok(api <= 5);
 
