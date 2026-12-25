@@ -124,6 +124,7 @@ api.delete("/me", calm, async (c) => {
     c.env.DB.prepare("UPDATE users SET name = '', phone = NULL, role = NULL, alphabet = NULL, last_from = NULL, last_to = NULL, deleted_at = ? WHERE id = ?").bind(now, u.id),
   ]);
   await publish(c.env, rows);
+  await hub(c.env).kickOut(u.id, "gone").catch(() => {}); // boshqa qurilmalari; o'tmasa ham hisob o'chgan
   return c.json({ ok: true });
 });
 

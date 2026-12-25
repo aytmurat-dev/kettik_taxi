@@ -1,14 +1,17 @@
 // Bot, xabar navbati, jonli ro'yxat va cron: uzilish va chekka holatlar
-import { runInDurableObject } from "cloudflare:test";
+import { evictDurableObject, runInDurableObject } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { LIMITS } from "../shared/rules";
 import { DAY, dateOf, timeOf } from "../shared/time";
+import { freshMine, type MyPost } from "../shared/types";
 import { scheduled, tick } from "../worker/cron";
-import { nowSec, sender } from "../worker/env";
+import { hub, nowSec, sender } from "../worker/env";
 import { Hub } from "../worker/hub";
+import { loadRows } from "../worker/posts";
 import type { Sender } from "../worker/sender";
 import { checkBot, checkUsage, report, saveUsage } from "../worker/usage";
-import { ADMIN, admin, api, boot, clock, contact, drain, driver, hook, op, passenger, request, stops, taxi, telegram } from "./helpers";
+import { ADMIN, admin, api, boot, clock, connect, contact, drain, driver, hook, live, need, op, passenger, request, stops, taxi, telegram } from "./helpers";
 
 beforeEach(async () => { await admin(); await stops(); });
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -20,6 +23,7 @@ const member = (id: number, status: string) => hook({ my_chat_member: { chat: { 
 const tap = (id: number, data: string, message_id: number, text = "🚕") => hook({ callback_query: { id: "1", from: from(id), chat_instance: "1", data, message: { message_id, date: 1, chat: { id, type: "private", first_name: "x" }, text } } });
 const answer = () => telegram.of("answerCallbackQuery").at(-1)!.body.text as string;
 const inSender = <T>(f: (o: any, s: DurableObjectState) => Promise<T>) => runInDurableObject(sender(env), (o: Sender, s) => f(o, s));
+const inHub = <T>(f: (o: any, s: DurableObjectState) => Promise<T>) => runInDurableObject(hub(env), (o: Hub, s) => f(o, s));
 /** Bazaning shu so'rovi birinchi `times` marta yiqiladi */
 const flaky = (bad: string, times = 1, text = "D1_ERROR: Network connection lost.") => {
   const hit = (q: string) => { if (times > 0 && q.includes(bad)) { times--; throw new Error(text); } };
@@ -248,5 +252,68 @@ describe("bot sozlash", () => {
     expect(await setup({ BOT_USERNAME: "PRODUCTION_BOT_USERNAME" })).toEqual([500, expect.stringContaining("BOT_USERNAME"), []]);
     expect(await setup({ BOT_USERNAME: "boshqa_bot" })).toEqual([500, expect.stringContaining("kettik_local_bot"), ["getMe"]]);
     expect((await setup({}))[2]).toEqual(["getMe", "setWebhook", "setChatMenuButton", "setMyCommands", "getWebhookInfo"]);
+  });
+});
+
+describe("jonli ulanish chegaralari", () => {
+  const sockets = () => inHub(async (_, s) => s.getWebSockets().filter((w) => w.readyState === 1).length);
+  /** Yopilish kodi kelguncha */
+  const done = async (...l: { code: number }[]) => { for (let i = 0; i < 200 && l.some((x) => !x.code); i++) await sleep(10); };
+  const got = async (l: unknown[], n: number) => { for (let i = 0; i < 200 && l.length < n; i++) await sleep(10); };
+  const closed = (ws: WebSocket) => { const x = { code: 0 }; ws.addEventListener("close", (e) => { x.code = e.code; }); return x; };
+  it("tirik qurilmalar uzilmaydi: ortiqchasi rad etiladi, uzilgani o'rniga yangisi ulanadi", async () => {
+    await passenger(3); const l = []; for (let i = 0; i < 5; i++) l.push(await live(3, undefined, true)); const c = l.map((x) => closed(x.ws!));
+    expect((await connect(3, "{}")).status).toBe(429); await sleep(30); expect(c.map((x) => x.code)).toEqual([0, 0, 0, 0, 0]); expect(await sockets()).toBe(5);
+    clock(nowSec() + 60); for (const x of l.slice(1)) x.ws!.send("ping"); await sleep(50); // birinchisi jim: telefon tarmoqdan chiqib ketgan
+    expect((await connect(3, "{}")).status).toBe(101); await done(c[0]); expect(c.map((x) => x.code)).toEqual([1001, 0, 0, 0, 0]); expect(await sockets()).toBe(5);
+    await passenger(4); expect((await connect(4, "{}")).status).toBe(101);
+  });
+  it("tez-tez so'ralsa yoki uzun xabar kelsa ulanish yopiladi, odatdagi filtr almashtirish esa yo'q", async () => {
+    await passenger(3); const a = await live(3), x = closed(a.ws!);
+    for (let i = 0; i < 9; i++) a.ws!.send(JSON.stringify({ t: "sub", r: { fd: i, td: null } })); await got(a.msgs, 10); expect(x.code).toBe(0); expect(a.msgs).toHaveLength(10);
+    clock(nowSec() + 11); a.ws!.send(JSON.stringify({ t: "sub", r: { fd: 1, td: null } })); await got(a.msgs, 11); expect(a.msgs).toHaveLength(11);
+    for (let i = 0; i < 15; i++) a.ws!.send("x"); await sleep(50); await done(x); expect(x.code).toBe(1008);
+    const b = await live(3), y = closed(b.ws!); b.ws!.send(JSON.stringify({ t: "sub", r: { fd: 1, td: null }, x: "a".repeat(600) })); await done(y); expect(y.code).toBe(1009); expect(b.msgs).toHaveLength(1);
+  });
+  it("hisob o'chsa yoki raqam boshqaga o'tsa ulanish uziladi, qayta ulanib bo'lmaydi", async () => {
+    await passenger(3); await passenger(4); const a = await live(3), b = await live(4), x = closed(a.ws!), y = closed(b.ws!);
+    await api(3, "DELETE", "/me"); await contact(5, "+998900000004"); await done(x, y);
+    expect([x.code, y.code]).toEqual([1008, 1008]); expect([...a.msgs, ...b.msgs].some((m) => m.t === "blocked")).toBe(false);
+    expect((await connect(3, "{}")).status).toBe(403); expect((await connect(4, "{}")).status).toBe(403);
+  });
+  it("bir kundan eski ulanish yangi imzo so'raydi", async () => {
+    await passenger(3); await passenger(4); const a = await live(3), x = closed(a.ws!); clock(nowSec() + DAY + 60); const b = await live(4), y = closed(b.ws!);
+    await hub(env).resync(); await done(x); expect([x.code, y.code]).toEqual([1008, 0]);
+  });
+});
+
+describe("jonli ro'yxat holati", () => {
+  it("yopilgan e'lonni kechikkan eski yangilanish qaytarmaydi, tenglashtirishdan keyin ham", async () => {
+    await driver(1); await passenger(3); const { post } = (await taxi(1)).data, a = await live(3), old = await loadRows(env, [post.id]);
+    await op(1, post.id, "close"); await a.wait("del"); await hub(env).resync(); await hub(env).apply(old); await sleep(30);
+    expect(a.msgs.filter((m) => m.t === "up")).toHaveLength(0); expect((await (await live(1)).wait("snap")).posts).toHaveLength(0);
+    clock(nowSec() + 400); await hub(env).resync(); expect(await inHub(async (o) => o.revs.size)).toBe(0);
+  });
+  it("chegara taksi va yo'lovchilarga alohida", async () => {
+    const ids = "WITH RECURSIVE c(i) AS (SELECT 5000 UNION ALL SELECT i + 1 FROM c WHERE i < 5000 + ?1)";
+    await env.DB.batch([env.DB.prepare(`${ids} INSERT INTO users (id, created_at) SELECT i, 1 FROM c`).bind(LIMITS.list),
+      env.DB.prepare(`${ids} INSERT INTO posts (owner_id, kind, from_district, from_stop, to_district, to_stop, seats_total, seats_free, expires_at, created_at, updated_at) SELECT i, 'now', 1, 1, 2, 3, 4, 4, ?2, 1, ?2 + i FROM c`).bind(LIMITS.list, nowSec() + 900)]);
+    await passenger(2); const { post } = (await need(2)).data; await driver(4);
+    const { posts } = await (await live(4)).wait("snap"); expect(posts).toHaveLength(LIMITS.list + 1); expect(posts.some((p) => p.id === post.id)).toBe(true);
+  });
+  it("uyg'ongan obyekt tenglashtirishda ro'yxatni bir marta, tarqatishda umuman o'qimaydi", async () => {
+    await driver(1); await passenger(3); const { post } = (await taxi(1)).data; await live(3); await evictDurableObject(hub(env));
+    const reads = await inHub(async (o) => { let n = 0; const q = o.query.bind(o); o.query = () => { n++; return q(); }; await o.apply(await loadRows(env, [post.id])); const a = n; await o.resync(); return [a, n]; });
+    expect(reads).toEqual([0, 1]);
+  });
+  it("baza eski nusxadan tiklansa, ro'yxat va ilova eski katta `rev` da qolib ketmaydi", async () => {
+    await driver(1); await passenger(3); const { post } = (await taxi(1)).data, a = await live(3);
+    const had = (await op(1, post.id, "take")).data.post; await op(1, post.id, "take"); const cache = (await boot(1)).mine; await a.wait("up", (m) => m.p.free === 2);
+    await env.DB.prepare("UPDATE posts SET seats_free = 4, rev = 1 WHERE id = ?").bind(post.id).run(); await hub(env).resync();
+    expect((await a.wait("snap", (m) => m.posts[0]?.free === 4)).posts).toHaveLength(1); await a.wait("places");
+    await op(1, post.id, "take"); await a.wait("up", (m) => m.p.rev === 2 && m.p.free === 3);
+    // Ilova: so'rovdan oldin turgan nusxa serverdagini bosmaydi, yo'lda kelgani esa bosadi (store.ts, boot)
+    const server = (await boot(1)).mine, pick = (l: MyPost[], before: MyPost[]) => freshMine(server, l.filter((p) => !before.includes(p))).open[0].rev;
+    expect(pick(cache, cache)).toBe(2); expect(pick([{ ...had, rev: 9 }], cache)).toBe(9);
   });
 });

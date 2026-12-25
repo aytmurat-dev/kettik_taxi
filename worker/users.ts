@@ -1,5 +1,5 @@
 import type { Me } from "../shared/types";
-import { adminIds, nowSec, sender, type Env } from "./env";
+import { adminIds, hub, nowSec, sender, type Env } from "./env";
 import { closeAllOf, publish } from "./posts";
 
 export interface UserRow {
@@ -32,6 +32,7 @@ export async function setPhone(env: Env, id: number, name: string, phone: string
     db.prepare(`INSERT INTO users (id, name, phone, bot_ok, created_at) VALUES (?1, ?2, ?3, 1, ?4)
       ON CONFLICT (id) DO UPDATE SET phone = ?3, bot_ok = 1, deleted_at = NULL, name = CASE name WHEN '' THEN ?2 ELSE name END`).bind(id, name, phone, now),
   ]);
+  if (prev) await hub(env).kickOut(prev, "gone").catch(() => {}); // raqamsiz odam ro'yxatni ko'rmaydi
   return "ok";
 }
 
