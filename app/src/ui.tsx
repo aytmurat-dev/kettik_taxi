@@ -1,17 +1,18 @@
 import type { ButtonHTMLAttributes, ComponentChildren } from "preact";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { colorHex, showPlate } from "../../shared/rules";
 import type { Post } from "../../shared/types";
-import { S, dName, price, sName, set, t, type Ends } from "./store";
+import { caret, stopsOn, type Ends } from "./logic";
+import { S, dName, price, sName, set, t, useStore } from "./store";
 import { app } from "./tg";
 
 // ---------- Telegram'ning "Artqa" tugmasi ----------
 const stack: (() => void)[] = [];
 const onBack = () => stack.at(-1)?.();
-let bound = false;
+let bound: typeof app = null;
 export function syncBack() {
   if (!app?.isVersionAtLeast("6.1")) return;
-  if (!bound) { app.BackButton.onClick(onBack); bound = true; }
+  if (bound !== app) { app.BackButton.onClick(onBack); bound = app; }
   if (stack.length) app.BackButton.show(); else app.BackButton.hide();
 }
 export function useBack(f: () => void) {
@@ -78,14 +79,45 @@ export const Square = ({ n, class: c = "size-12 rounded-[14px] bg-track text-ink
 export const Field = ({ label, children }: { label: string; children: ComponentChildren }) => (
   <label class="flex flex-col gap-1.5"><span class="text-[15px] font-medium text-dim">{label}</span>{children}</label>
 );
+/** Maydon yonidagi xato: ekranda ko'rinmasa, o'sha joyga olib boradi */
+export const Bad = ({ children }: { children: ComponentChildren }) => {
+  const ref = useRef<HTMLParagraphElement>(null);
+  useEffect(() => ref.current!.scrollIntoView({ block: "center" }), []);
+  return <p ref={ref} role="alert" class="mx-1.5 mt-0.5 flex items-center gap-2 text-[15px] font-bold text-danger"><Icon n="warn" class="size-5" w={2.2} />{children}</p>;
+};
+/** Ma'lumot yangilanmayotgan yoki hali kelmagan bo'lsa, shuni bildiradi */
+export function Stale({ class: c = "" }: { class?: string }) {
+  const { live, fresh } = useStore();
+  return live && fresh ? null : <span role="status" class={`a-late rounded-md px-2 text-[13px] font-bold ${fresh ? "bg-navy text-white" : "bg-track text-ink"} ${c}`}>{t(fresh ? "stale" : "updating")}</span>;
+}
+/** Maydondagi matnni shaklga solib yozadi, kursor o'z belgisi yonida qoladi */
+export function reshape(el: HTMLInputElement, value: string) {
+  const at = caret(el.value.slice(0, el.selectionStart ?? el.value.length), value);
+  if (el.value !== value) { el.value = value; el.setSelectionRange(at, at); }
+}
+/** Enter (klaviaturadagi «Tayyor») oynaning asosiy tugmasini bosadi */
+export const enter = (f: () => void) => (e: KeyboardEvent) => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); f(); } };
+/** Tanlov guruhi: Tab bitta to'xtaydi, ichida o'q tugmalari bilan yuriladi, tanlash esa Enter yoki probel bilan */
+export function Radios({ label, class: c, children }: { label: string; class: string; children: ComponentChildren }) {
+  const box = useRef<HTMLDivElement>(null), all = () => [...box.current!.querySelectorAll<HTMLElement>("[role=radio]")];
+  const only = (x?: HTMLElement) => all().forEach((y) => { y.tabIndex = y === x ? 0 : -1; });
+  useLayoutEffect(() => { const l = all(); only(l.find((x) => x === document.activeElement) ?? l.find((x) => x.getAttribute("aria-checked") === "true") ?? l[0]); });
+  const move = (e: KeyboardEvent) => {
+    const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key], l = all(), i = l.indexOf(document.activeElement as HTMLElement);
+    if (!d || i < 0) return;
+    const x = l[(i + d + l.length) % l.length];
+    e.preventDefault(); only(x); x.focus();
+  };
+  return <div ref={box} role="radiogroup" aria-label={label} class={c} onKeyDown={move}>{children}</div>;
+}
 export function Choice<T extends string>({ label, value, options, onPick, fit }: { label: string; value: T | null; options: [T, string][]; onPick: (v: T) => void; fit?: boolean }) {
   return (
-    <div role="radiogroup" aria-label={label} class="flex gap-1 rounded-[14px] bg-track p-1">
+    <Radios label={label} class="flex gap-1 rounded-[14px] bg-track p-1">
       {options.map(([v, s]) => (
         <button type="button" role="radio" aria-checked={v === value} onClick={() => onPick(v)}
-          class={`min-h-[46px] min-w-0 rounded-[10px] px-1 text-base leading-tight ${fit ? "flex-auto" : "flex-1 max-[350px]:flex-auto max-[350px]:text-[15px]"} ${v === value ? "bg-sel font-bold" : "font-medium text-dim"}`}>{s}</button>
+          class={`min-h-[46px] min-w-0 rounded-[10px] px-1 text-base leading-tight ${fit ? "flex-auto" : "flex-1 max-[350px]:flex-auto max-[350px]:text-[15px]"} ${v === value ? "bg-sel font-bold inset-ring-2 inset-ring-ink" : "font-medium text-dim"}`}>{s}</button>
       ))}
-    </div>
+    </Radios>
   );
 }
 /** Panjaradagi tanlov: tuman, bekat, kun, odam soni */
@@ -112,7 +144,7 @@ export const Check = ({ on, label, onSet }: { on: boolean; label: string; onSet:
 export const Card = ({ children, class: c = "" }: { children: ComponentChildren; class?: string }) => <section class={`flex flex-col gap-3 rounded-[20px] bg-card p-4 ${c}`}>{children}</section>;
 export const Page = ({ children, class: c = "" }: { children: ComponentChildren; class?: string }) => <main class={`mx-auto flex w-full max-w-lg flex-1 flex-col gap-2.5 px-4 pb-[104px] pt-3.5 ${c}`}>{children}</main>;
 /** Pastki menyusiz to'liq ekran: ro'yxatdan o'tish va holatlar */
-export const Full = ({ children, class: c = "" }: { children: ComponentChildren; class?: string }) => <main class={`mx-auto flex min-h-dvh w-full max-w-lg flex-col gap-4 px-4 pb-6 pt-[22px] ${c}`}>{children}</main>;
+export const Full = ({ children, class: c = "" }: { children: ComponentChildren; class?: string }) => <main class={`mx-auto flex min-h-dvh w-full max-w-lg flex-col gap-4 px-4 safe-b6 pt-[22px] ${c}`}>{children}</main>;
 export const Title = ({ children }: { children: ComponentChildren }) => <h1 class="mx-0.5 text-[28px] font-black leading-[1.15] text-balance">{children}</h1>;
 /** Sariq tepa: o'rtadagi ustun keng ekranda ham sahifa bilan bir tekisda turadi */
 export const Bar = ({ children }: { children: ComponentChildren }) => <header class="rounded-b-3xl bg-head"><div class="mx-auto flex max-w-lg items-center gap-3 px-4 pb-4 pt-3.5">{children}</div></header>;
@@ -120,8 +152,8 @@ export function Head({ title, onBack }: { title: string; onBack: () => void }) {
   useBack(onBack);
   return <Bar><Square n="back" aria-label={t("back")} onClick={onBack} class="size-12 rounded-[14px] bg-main text-accent" /><h1 class="text-2xl font-black leading-[1.15]">{title}</h1></Bar>;
 }
-export const Steps = ({ at, total }: { at: number; total: number }) => (
-  <div role="progressbar" aria-valuenow={at} aria-valuemin={1} aria-valuemax={total} class="flex gap-1.5">{Array.from({ length: total }, (_, i) => <span class={`size-[26px] rounded-md ${i + 1 < at ? "bg-taken" : i + 1 === at ? "bg-taxi" : "bg-track"}`} />)}</div>
+export const Steps = ({ at, total, label }: { at: number; total: number; label: string }) => (
+  <div role="progressbar" aria-label={label} aria-valuetext={`${at} / ${total}`} aria-valuenow={at} aria-valuemin={1} aria-valuemax={total} class="flex gap-1.5">{Array.from({ length: total }, (_, i) => <span class={`size-[26px] rounded-md ${i + 1 < at ? "bg-taken" : i + 1 === at ? "bg-taxi" : "bg-track"}`} />)}</div>
 );
 /** To'liq ekranli holat: aloqa yo'q, blok, sessiya */
 export const Message = ({ icon, red, title, text, children }: { icon: IconName; red?: boolean; title: string; text: string; children?: ComponentChildren }) => (
@@ -144,9 +176,15 @@ export function Sheet({ title, onClose, onBack, children }: { title: string; onC
     box.current?.focus({ preventScroll: true });
     if (S.toast) set({ toast: null }); // oldingi xabar oynaning tugmalarini yopib qo'ymasin
     document.body.style.overflow = "hidden";
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && stack.at(-1)?.();
-    addEventListener("keydown", esc);
-    return () => { document.body.style.overflow = ""; removeEventListener("keydown", esc); prev?.focus?.({ preventScroll: true }); };
+    const key = (e: KeyboardEvent) => {
+      if (e.key === "Escape") return stack.at(-1)?.();
+      if (e.key !== "Tab") return;
+      // Fokus oynadan chiqmaydi: oxiridan boshiga, boshidan oxiriga o'tadi
+      const l = [...box.current!.querySelectorAll<HTMLElement>("button:not(:disabled), a[href], input, select")].filter((x) => x.tabIndex >= 0), i = l.indexOf(document.activeElement as HTMLElement);
+      if (e.shiftKey ? i <= 0 : i < 0 || i === l.length - 1) { e.preventDefault(); l.at(e.shiftKey ? -1 : 0)?.focus(); }
+    };
+    addEventListener("keydown", key);
+    return () => { document.body.style.overflow = ""; removeEventListener("keydown", key); prev?.focus?.({ preventScroll: true }); };
   }, []);
   return (
     <div class={`a-scrim fixed inset-0 z-30 flex items-end justify-center bg-[rgba(11,18,34,.62)] ${out ? "a-out" : ""}`} onClick={(e) => e.target === e.currentTarget && close()}>
@@ -157,7 +195,7 @@ export function Sheet({ title, onClose, onBack, children }: { title: string; onC
           <h2 class="mx-0.5 min-w-0 flex-1 text-2xl font-black wrap-break-word">{title}</h2>
           <Square n="x" icon="size-[22px]" class="size-11 rounded-[14px] bg-track" aria-label={t("close")} onClick={close} />
         </div>
-        <div class="no-bar -mx-4 flex min-h-0 flex-col gap-3 overflow-y-auto px-4 pb-[max(24px,env(safe-area-inset-bottom),var(--tg-safe-area-inset-bottom,0px))]">{typeof children === "function" ? children(close) : children}</div>
+        <div class="no-bar -mx-4 flex min-h-0 flex-col gap-3 overflow-y-auto safe-b6 px-4">{typeof children === "function" ? children(close) : children}</div>
       </div>
     </div>
   );
@@ -179,7 +217,7 @@ type Trip = Pick<Post, "fd" | "td" | "fs" | "ts" | "door">;
 export const RouteRows = ({ p }: { p: Trip }) => (
   <div class="flex min-w-0 flex-col gap-1.5">
     {([[p.fd, p.fs, "door_a"], [p.td, p.ts, "door_b"]] as const).map(([d, s, k], i) => (
-      <div class="flex items-center gap-[7px] leading-tight"><Mark to={!!i} door={p.door} /><span class="text-[17px] font-bold whitespace-nowrap">{dName(d)}</span><span class="min-w-0 truncate text-[15px] text-dim">{p.door ? t(k) : sName(s)}</span></div>
+      <div class="flex gap-[7px] leading-tight"><span class="mt-0.5 shrink-0"><Mark to={!!i} door={p.door} /></span><span class="min-w-0 wrap-break-word"><span class="mr-[7px] text-[17px] font-bold">{dName(d)}</span><span class="text-[15px] text-dim">{p.door ? t(k) : sName(s)}</span></span></div>
     ))}
   </div>
 );
@@ -207,7 +245,7 @@ export function EndsBox({ v, any, onOpen, onSwap }: { v: Ends; any?: boolean; on
   );
 }
 export const swapped = <T extends Ends>(v: T): T => ({ ...v, fd: v.td, fs: v.ts, td: v.fd, ts: v.fs });
-export const stopsOf = (d: number | null) => (S.places?.stops ?? []).filter((s) => s.d === d && !s.off);
+const stopsOf = (d: number | null) => stopsOn(S.places, d);
 
 /** Tuman va bekat panjarasi. `any`: filtrda aniq joysiz ham bo'ladi; formada birinchi bekat o'zi tanlanadi */
 export function PlaceGrid({ side, v, any, doorText, onSet, onDone }: { side: "from" | "to"; v: Ends; any?: boolean; doorText: string; onSet: (v: Ends) => void; onDone: () => void }) {
@@ -221,19 +259,19 @@ export function PlaceGrid({ side, v, any, doorText, onSet, onDone }: { side: "fr
   const pickS = (s: number | null) => onSet({ ...v, door: false, [sk]: s });
   const stops = stopsOf(d), box = "rounded-[20px] bg-card p-2.5";
   return <>
-    <section class={box}><div role="radiogroup" aria-label={t(side)} class="grid grid-cols-3 gap-1.5 text-[15px]">
+    <section class={box}><Radios label={t(side)} class="grid grid-cols-3 gap-1.5 text-[15px]">
       {any && <Pick on={d === null} onClick={() => pickD(null)}>{t("any")}</Pick>}
       {(S.places?.districts ?? []).filter((x) => !x.off).map((x) => <Pick on={x.id === d} onClick={() => pickD(x.id)}>{dName(x.id)}</Pick>)}
-    </div></section>
+    </Radios></section>
     {d !== null && <>
       <h3 class="mx-0.5 mt-0.5 -mb-1 text-[17px] font-bold">{t("which_stop", { d: dName(d) })}</h3>
-      <section class={box}><div role="radiogroup" aria-label={t("which_stop", { d: dName(d) })} class="grid grid-cols-2 gap-1.5 text-[15px]">
+      <section class={box}><Radios label={t("which_stop", { d: dName(d) })} class="grid grid-cols-2 gap-1.5 text-[15px]">
         {any && <Pick on={!v.door && !v[sk]} onClick={() => pickS(null)}>{t("any")}</Pick>}
         {stops.map((s) => <Pick on={!v.door && s.id === v[sk]} onClick={() => pickS(s.id)}>{sName(s.id)}</Pick>)}
         <Pick on={v.door} class="col-span-2 flex min-h-[60px] items-center gap-3 px-3.5! text-left" onClick={() => onSet({ ...v, door: true, fs: first(v.fd), ts: first(v.td) })}>
           <Icon n="house" class="size-[26px]" /><span><span class="block text-[17px] font-bold leading-tight">{t("door")}</span><span class="block text-sm font-normal leading-tight">{doorText}</span></span>
         </Pick>
-      </div></section>
+      </Radios></section>
     </>}
     <Btn class="min-h-[58px]! text-lg!" onClick={onDone}>{t("done")}</Btn>
   </>;
@@ -260,7 +298,7 @@ export function SeatsK({ taken, total, n, label }: { taken: number; total: numbe
       </div>
       <Arm />
       <div aria-live="polite" class="min-w-[76px] flex-1 text-center">
-        {n ? <><div class={`nums text-[84px] font-black leading-[.95] a-bump${n & 1}`}>{n}</div><div class="text-lg font-bold">{label}</div></> : <div class="text-[34px] font-black">{t("full")}</div>}
+        {n ? <><div class={`nums ${n > 9 ? "text-[84px] max-[380px]:text-[56px]" : "text-[84px]"} font-black leading-[.95] a-bump${n & 1}`}>{n}</div><div class="text-lg font-bold">{label}</div></> : <div class="text-[34px] font-black">{t("full")}</div>}
       </div>
     </div>
   );

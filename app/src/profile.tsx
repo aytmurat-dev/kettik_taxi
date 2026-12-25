@@ -3,13 +3,14 @@ import { BRANDS, CAR_TYPES, COLORS, DEFAULT_SEATS, LIMITS, PAINT, PAINTS, fitPla
 import { bt, colorText } from "../../shared/texts";
 import type { Alphabet, Me, Role, Vehicle } from "../../shared/types";
 import { AdBadge } from "./mine";
-import { EMPTY, S, alpha, call, fail, forget, go, openAds, restartLive, run, set, stopLive, t, toast, useStore, type View } from "./store";
+import { EMPTY } from "./logic";
+import { S, alpha, call, forget, go, openAds, restartLive, run, set, setMe, stopLive, t, toast, useStore, type View } from "./store";
 import { allowWrite, haptic, shareContact } from "./tg";
-import { Brief, Btn, Card, Choice, Confirm, Flag, Full, Head, Icon, Loader, Logo, Page, Person, Sheet, Square, Stepper, Steps, Swatch, Title } from "./ui";
+import { Bad, Brief, Btn, Card, Choice, Confirm, Flag, Full, Head, Icon, Loader, Logo, Page, Person, Radios, Sheet, Square, Stepper, Steps, Swatch, Title, enter, reshape } from "./ui";
 
 const patchMe = async (b: Partial<Record<"name" | "role" | "alphabet" | "botOk", unknown>>) => {
   const me = await run(() => call<Me>("PATCH", "/me", b, 2));
-  if (me) set({ me });
+  if (me) setMe(me);
   return !!me;
 };
 
@@ -22,17 +23,18 @@ function ColorSheet({ brand, value, onPick, onClose }: { brand: string; value: s
   const list: readonly string[] = PAINTS[brand] ?? COLORS;
   const [text, setText] = useState(value && !list.includes(value) && !(COLORS as readonly string[]).includes(value) && !PAINT[value] ? value : ""), [own, setOwn] = useState(!!text);
   const row = "flex min-h-[60px] items-center gap-2.5 text-left", name = "block text-[15px] font-bold leading-[1.15] wrap-break-word";
+  const save = (close: () => void) => { if (text.trim()) { onPick(text.trim()); close(); } };
   return (
     <Sheet title={t("car_color")} onClose={onClose}>{(close) => own ? <>
-      <input class="field min-h-[60px]! text-xl! inset-ring-2 inset-ring-ink" aria-label={t("car_color")} maxLength={24} placeholder={t("color_ph")} value={text} onInput={(e) => setText(e.currentTarget.value)} />
-      <Btn disabled={!text.trim()} onClick={() => { onPick(text.trim()); close(); }}>{t("ready")}</Btn>
+      <input class="field min-h-[60px]! text-xl! inset-ring-2 inset-ring-ink" aria-label={t("car_color")} maxLength={24} placeholder={t("color_ph")} value={text} enterKeyHint="done" onKeyDown={enter(() => save(close))} onInput={(e) => setText(e.currentTarget.value)} />
+      <Btn disabled={!text.trim()} onClick={() => save(close)}>{t("ready")}</Btn>
       <Btn kind="ghost" onClick={() => setOwn(false)}>{t("color_list")}</Btn>
     </> : <>
-      <section class="rounded-[20px] bg-card p-2"><div role="radiogroup" aria-label={t("car_color")} class="grid grid-cols-2 gap-1">{list.map((c) => (
+      <section class="rounded-[20px] bg-card p-2"><Radios label={t("car_color")} class="grid grid-cols-2 gap-1">{list.map((c) => (
         <button type="button" role="radio" aria-checked={c === value} onClick={() => { onPick(c); close(); }} class={`${row} rounded-[14px] p-2 ${c === value ? "bg-bg inset-ring-2 inset-ring-ink" : ""}`}>
           <Swatch c={c} class="size-10 rounded-[9px]" /><span class="min-w-0"><span class={name}>{PAINT[c] ? c : colorText(c, alpha())}</span>{PAINT[c] && <span class="text-sm text-dim">{colorText(c, alpha())}</span>}</span>
         </button>
-      ))}</div></section>
+      ))}</Radios></section>
       <button type="button" onClick={() => setOwn(true)} class={`${row} shrink-0 rounded-[20px] bg-card px-4 py-2`}>
         <span class="grid size-10 shrink-0 place-items-center rounded-[9px] border-2 border-dashed border-edge text-[22px] leading-none text-dim">+</span><span><span class={name}>{t("color_own")}</span><span class="text-sm text-dim">{t("color_own_d")}</span></span>
       </button>
@@ -45,76 +47,91 @@ export function CarForm({ onDone }: { onDone: () => void }) {
   const [brand, setBrand] = useState(v?.brand ?? ""), [own, setOwn] = useState(!!v && !typeOf(v.brand));
   const [color, setColor] = useState(v?.color ?? ""), [pal, setPal] = useState(false);
   const [state, setState] = useState(/^\d\d \d/.test(old)), [region, setRegion] = useState(old.slice(0, 2) || "95"), [plate, setPlate] = useState(old.slice(3));
-  const [seats, setSeats] = useState(v?.seats ?? DEFAULT_SEATS.sedan), [busy, setBusy] = useState(false);
+  const [seats, setSeats] = useState(v?.seats ?? DEFAULT_SEATS.sedan), [busy, setBusy] = useState(false), [bad, setBad] = useState<"" | "brand" | "color" | "plate">("");
   const save = async () => {
-    const ok = normPlate(region + plate);
-    if (!brand.trim() || !color) return fail("bad");
-    if (!ok) return fail("plate");
+    const ok = normPlate(region + plate), miss = !brand.trim() ? "brand" : !color ? "color" : !ok ? "plate" : "";
+    setBad(miss);
+    if (miss || !ok) return haptic("err");
     // Ro'yxatda yo'q markaning turi o'rinlar sonidan aniqlanadi
     const type = (own ? undefined : typeOf(brand)) ?? (seats <= 4 ? "sedan" : seats <= 8 ? "minivan" : "bus");
     setBusy(true);
     const me = await run(() => call<Me>("PUT", "/vehicle", { type, brand: brand.trim(), color, plate: ok, seats } satisfies Vehicle, 2));
     setBusy(false);
-    if (me) { haptic("ok"); set({ me }); onDone(); }
+    if (me) { haptic("ok"); setMe(me); onDone(); }
   };
-  const pickBrand = (x: string) => { const type = typeOf(x); setOwn(x === "*"); setBrand(x === "*" ? "" : x); setColor(""); if (type) setSeats(DEFAULT_SEATS[type]); };
+  const ring = (k: typeof bad) => (bad === k ? "inset-ring-2 inset-ring-danger" : "");
+  const pickBrand = (x: string) => { setBad(""); const type = typeOf(x); setOwn(x === "*"); setBrand(x === "*" ? "" : x); setColor(""); if (type) setSeats(DEFAULT_SEATS[type]); };
   return <>
     <Card>
       <label class="flex flex-col gap-1.5"><span class={label}>{t("car_brand")}</span>
-        <span class="relative"><select class="field rounded-[14px]! bg-bg! px-3.5!" value={own ? "*" : brand} onChange={(e) => pickBrand(e.currentTarget.value)}>
+        <span class="relative"><select aria-invalid={bad === "brand"} class={`field rounded-[14px]! bg-bg! px-3.5! ${own ? "" : ring("brand")}`} value={own ? "*" : brand} onChange={(e) => pickBrand(e.currentTarget.value)}>
           <option value="" disabled>…</option>{CAR_TYPES.flatMap((x) => BRANDS[x]).map((b) => <option value={b}>{b}</option>)}<option value="*">{t("other")}</option>
         </select><Icon n="down" class="pointer-events-none absolute top-[18px] right-3.5 size-5" /></span></label>
-      {own && <input class="field rounded-[14px]! bg-bg! px-3.5!" aria-label={t("car_brand_ph")} placeholder={t("car_brand_ph")} maxLength={30} value={brand} onInput={(e) => setBrand(e.currentTarget.value)} />}
+      {own && <input class={`field rounded-[14px]! bg-bg! px-3.5! ${ring("brand")}`} aria-invalid={bad === "brand"} enterKeyHint="done" aria-label={t("car_brand_ph")} placeholder={t("car_brand_ph")} maxLength={30} value={brand} onInput={(e) => { setBrand(e.currentTarget.value); setBad(""); }} />}
+      {bad === "brand" && <Bad>{t(own ? "car_brand_ph" : "need_brand")}</Bad>}
       <div class="flex flex-col gap-1.5"><span class={label}>{t("car_color")}</span>
-        <button type="button" aria-haspopup="dialog" aria-label={`${t("car_color")}: ${color && colorText(color, alpha())}`} onClick={() => setPal(true)} class="flex min-h-14 items-center gap-3 rounded-[14px] bg-bg py-2 pr-3.5 pl-2 text-left">
+        <button type="button" aria-haspopup="dialog" aria-label={`${t("car_color")}: ${color && colorText(color, alpha())}`} onClick={() => setPal(true)} class={`flex min-h-14 items-center gap-3 rounded-[14px] bg-bg py-2 pr-3.5 pl-2 text-left ${ring("color")}`}>
           <Swatch c={color} class="size-10 rounded-[9px]" /><span class="min-w-0 flex-1"><span class="block text-lg font-bold leading-[1.15] wrap-break-word">{!color ? "…" : PAINT[color] ? color : colorText(color, alpha())}</span>{PAINT[color] && <span class="text-sm text-dim">{colorText(color, alpha())}</span>}</span><Icon n="down" class="size-5" />
-        </button></div>
+        </button>{bad === "color" && <Bad>{t("need_color")}</Bad>}</div>
     </Card>
     <Card>
       <div class="flex flex-wrap items-baseline justify-between gap-x-2.5"><span class={label}>{t("car_plate")}</span><span class="text-sm text-dim">{t("car_sample", { s: state ? "123 ABC" : "A 123 BC" })}</span></div>
-      <Choice label={t("plate_kind")} value={state ? "s" : "p"} options={[["p", t("plate_own")], ["s", t("plate_state")]]} onPick={(k) => { setState(k === "s"); setPlate(""); }} />
-      <div class="nums flex min-h-[62px] items-stretch overflow-hidden rounded-xl border-3 border-navy bg-white text-[30px] font-black leading-none text-navy">
-        <input inputMode="numeric" aria-label={t("car_region")} maxLength={2} class="w-[62px] shrink-0 border-r-3 border-navy bg-transparent text-center" value={region} onInput={(e) => { const x = e.currentTarget.value.replace(/\D/g, ""); e.currentTarget.value = x; setRegion(x); }} />
-        <input aria-label={t("car_plate")} autoCapitalize="characters" autoComplete="off" spellcheck={false} class="min-w-0 flex-1 bg-transparent pl-3.5" value={plate} onInput={(e) => { const x = fitPlate(e.currentTarget.value, state); e.currentTarget.value = x; setPlate(x); }} />
+      <Choice label={t("plate_kind")} value={state ? "s" : "p"} options={[["p", t("plate_own")], ["s", t("plate_state")]]} onPick={(k) => { setState(k === "s"); setPlate(""); setBad(""); }} />
+      <div class={`nums flex min-h-[62px] items-stretch overflow-hidden rounded-xl border-3 bg-white text-[30px] font-black leading-none text-navy ${bad === "plate" ? "border-red" : "border-navy"}`}>
+        <input inputMode="numeric" aria-label={t("car_region")} aria-invalid={bad === "plate"} enterKeyHint="done" maxLength={2} class="w-[62px] shrink-0 border-r-3 border-navy bg-transparent text-center" value={region} onInput={(e) => { const x = e.currentTarget.value.replace(/\D/g, ""); reshape(e.currentTarget, x); setRegion(x); setBad(""); }} />
+        <input aria-label={t("car_plate")} aria-invalid={bad === "plate"} enterKeyHint="done" autoCapitalize="characters" autoComplete="off" spellcheck={false} class="min-w-0 flex-1 bg-transparent pl-3.5" value={plate} onInput={(e) => { const x = fitPlate(e.currentTarget.value, state); reshape(e.currentTarget, x); setPlate(x); setBad(""); }} />
         <Flag />
       </div>
+      {bad === "plate" && <Bad>{t("e_plate", { s: state ? "95 123 ABC" : "95 A 123 BC" })}</Bad>}
     </Card>
     <Card class="flex-row! items-center gap-3!"><span class="flex-1 font-medium">{t("car_seats")}</span><Stepper label={t("car_seats")} value={seats} max={LIMITS.maxSeats} onSet={setSeats}><output class="nums min-w-6 text-center text-2xl font-black">{seats}</output></Stepper></Card>
     <Btn busy={busy} class="shrink-0" onClick={save}>{t("save")}</Btn>
-    {pal && <ColorSheet brand={own ? "" : brand} value={color} onPick={setColor} onClose={() => setPal(false)} />}
+    {pal && <ColorSheet brand={own ? "" : brand} value={color} onPick={(c) => { setColor(c); setBad(""); }} onClose={() => setPal(false)} />}
   </>;
 }
 export function Car({ next }: { next?: View }) {
   const [had] = useState(!!S.me?.vehicle);
-  return <><Head title={t(had ? "car_edit" : "car_add")} onBack={() => go({ name: next ? "list" : "me" })} /><Page class="pb-6!"><CarForm onDone={() => { toast(t("saved")); go(next ?? { name: "me" }); }} /></Page></>;
+  return <><Head title={t(had ? "car_edit" : "car_add")} onBack={() => go({ name: next ? "list" : "me" })} /><Page class="safe-b6!"><CarForm onDone={() => { toast(t("saved")); go(next ?? { name: "me" }); }} /></Page></>;
 }
 
 // ---------- Telefon ----------
 
-/** Raqam ilovaga emas, botga keladi. Ilova faqat "ulashildi" javobini oladi va kelishini kutadi. */
-function usePhone(onDone: () => void) {
-  const [st, setSt] = useState<"idle" | "wait" | "late" | "no">("idle"), turn = useRef(0);
+type PhoneSt = "idle" | "wait" | "late" | "no" | "old" | "net";
+/** Raqam ilovaga emas, botga keladi. Ilova faqat "ulashildi" javobini oladi va kelishini kutadi. `onDone(false)`: raqam o'sha-o'sha */
+function usePhone(onDone: (changed: boolean) => void) {
+  const [st, setSt] = useState<PhoneSt>("idle"), turn = useRef(0);
   const stop = () => { turn.current++; };
   useEffect(() => stop, []);
+  // Xabar kechiksa yoki bot rad etsa, odam bot chatiga o'tadi: qaytganda raqam bir marta qayta so'raladi
+  useEffect(() => {
+    if (st !== "late") return;
+    const back = async () => {
+      if (document.hidden) return;
+      const before = S.me?.phone, mine = turn.current, me = await call<Me>("GET", "/me").catch(() => null);
+      if (mine === turn.current && me?.phone && me.phone !== before) { haptic("ok"); setMe(me); onDone(true); }
+    };
+    document.addEventListener("visibilitychange", back);
+    return () => document.removeEventListener("visibilitychange", back);
+  }, [st]);
   const start = async () => {
     const before = S.me?.phone ?? null, mine = ++turn.current, gone = () => mine !== turn.current;
     setSt("wait");
     const shared = await shareContact();
     if (gone()) return;
-    if (!shared) return setSt("no");
+    if (shared !== "ok") return setSt(shared);
     for (const s of [1, 2, 3, 5, 8]) {
       await new Promise((r) => setTimeout(r, s * 1000));
       if (gone()) return;
       const me = await call<Me>("GET", "/me").catch(() => null);
       if (gone()) return;
-      if (me?.phone && (me.phone !== before || s >= 3)) { haptic("ok"); set({ me }); return onDone(); }
+      if (me?.phone && (me.phone !== before || s >= 3)) { haptic("ok"); setMe(me); return onDone(me.phone !== before); }
     }
     setSt("late");
   };
   return { st, start };
 }
-function PhoneState({ st, fresh }: { st: "wait" | "late" | "no"; fresh: boolean }) {
-  const [a, b] = st === "wait" ? [t("waiting"), t("waiting_d")] : st === "late" ? [t("phone_late"), t("phone_late_d")] : [t("phone_no"), t(fresh ? "phone_no_new" : "phone_no_old")];
+function PhoneState({ st, fresh }: { st: PhoneSt; fresh: boolean }) {
+  const [a, b] = st === "wait" ? [t("waiting"), t("waiting_d")] : st === "late" ? [t("phone_late"), t("phone_late_d")] : st === "old" ? [t("phone_old"), t("phone_old_d")] : st === "net" ? [t("offline_t"), t("offline_d")] : [t("phone_no"), t(fresh ? "phone_no_new" : "phone_no_old")];
   return (
     <section role={st === "wait" ? "status" : "alert"} class={`flex items-center gap-3.5 rounded-[20px] p-4 ${st === "wait" ? "bg-card" : "bg-danger/12"}`}>
       {st === "wait" ? <Loader class="size-10" /> : <span class="grid size-10 shrink-0 place-items-center rounded-lg bg-red text-white"><Icon n="x" class="size-6" w={3} /></span>}
@@ -123,7 +140,7 @@ function PhoneState({ st, fresh }: { st: "wait" | "late" | "no"; fresh: boolean 
   );
 }
 function PhoneSheet({ onClose }: { onClose: () => void }) {
-  const { st, start } = usePhone(() => { onClose(); toast(t("phone_done")); });
+  const { st, start } = usePhone((changed) => { onClose(); toast(t(changed ? "phone_done" : "phone_same")); });
   return (
     <Sheet title={t("phone_t")} onClose={onClose}>{(close) => <>
       {st === "idle" ? <>
@@ -176,8 +193,9 @@ export function Register({ onDone }: { onDone: () => void }) {
   const skip = step === 5 && me?.botOk; // raqam ulashilganda bot bilan suhbat allaqachon ochilgan
   useEffect(() => { if (skip) onDone(); }, [skip]);
   if (skip) return null;
+  const title = t(step === 2 ? "reg_role" : step === 3 ? "reg_phone" : step === 4 ? "reg_car" : "write_t");
   if (step === 1) return (
-    <div class="on-taxi flex min-h-dvh"><main class="mx-auto flex w-full max-w-lg flex-col px-4 pb-6">
+    <div class="on-taxi flex min-h-dvh"><main class="safe-b6 mx-auto flex w-full max-w-lg flex-col px-4">
       <div class="flex flex-1 flex-col items-center justify-center gap-[30px] py-6"><Logo free class="h-[250px] w-[216px]" /><h1 class="text-center text-[34px] font-black leading-[1.1] whitespace-pre-line">{t("slogan")}</h1></div>
       <div class="flex flex-col gap-2.5">{(["lat", "cyr"] as const).map((a) => (
         <button type="button" lang={a === "lat" ? "kaa-Latn" : "kaa-Cyrl"} disabled={busy} onClick={() => save({ alphabet: a })} class={`flex min-h-[84px] items-center justify-between rounded-[20px] px-5 py-2.5 text-left ${a === "lat" ? "bg-navy text-white" : "bg-white text-navy"}`}>
@@ -188,8 +206,8 @@ export function Register({ onDone }: { onDone: () => void }) {
   );
   return (
     <Full key={step}>
-      <Steps at={Math.min(step, 4)} total={4} />
-      <Title>{t(step === 2 ? "reg_role" : step === 3 ? "reg_phone" : step === 4 ? "reg_car" : "write_t")}</Title>
+      <Steps at={Math.min(step, 4)} total={4} label={title} />
+      <Title>{title}</Title>
       {step === 2 && <>{(["passenger", "driver"] as const).map((r) => (
         <button type="button" disabled={busy} onClick={() => save({ role: r })} class="flex min-h-[206px] items-center justify-between gap-2.5 rounded-3xl bg-card py-3.5 pr-3.5 pl-5 text-left max-[350px]:min-h-40">
           <span class="min-w-0"><span class="block text-[25px] font-black leading-[1.2] max-[350px]:text-xl">{t(r)}</span><span class="text-[17px] leading-tight text-dim">{t(`${r}_d`)}</span></span>
@@ -213,7 +231,7 @@ export function Register({ onDone }: { onDone: () => void }) {
 
 /** TAXI yozuvi ikkala alifboda ham bir xil: bu belgi, matn emas */
 const TaxiSign = ({ face }: { face: string }) => (
-  <svg viewBox="4 14 168 80" class="w-[142px] min-w-0 shrink" fill="#14213d" aria-hidden="true">
+  <svg viewBox="4 14 168 80" class="w-[142px] min-w-0 shrink max-[350px]:w-[104px]" fill="#14213d" aria-hidden="true">
     <path d="M4 88.5Q4 85 8 85H168Q172 85 172 88.5T168 92H8Q4 92 4 88.5Z" /><path d="M12 85 16.5 54Q19 36 38 35H59.5Q68.5 18.5 88 18.5T116.5 35H138Q157 36 159.5 54L164 85Z" fill={face} stroke="#14213d" stroke-width="5" stroke-linejoin="round" />
     <path d="M42 41H134Q150.5 41 152.5 58.5 154 76.5 137 76.5H39Q22 76.5 23.5 58.5 25.5 41 42 41ZM78.7 24.5h6.2v5h-6.2ZM91.1 24.5h6.2v5h-6.2ZM72.5 29.5h6.2v5h-6.2ZM84.9 29.5h6.2v5h-6.2ZM97.3 29.5h6.2v5h-6.2Z" />
     <path transform="translate(88 58.8) scale(1.27 1.16) translate(-73.25 -59.25)" fill={face} fill-rule="evenodd" d="M31.5 49.5H52.5V56.5H49.5L48.5 53.5H45V66H48V69H36V66H39V53.5H35.5L34.5 56.5H31.5ZM53 69V66H55L61.5 49.5H67L73.5 66H75.5V69H65V66H67.2L66.2 63H60.5L59.5 66H61.7V69ZM61.5 60H65.3L63.4 54.5ZM77 49.5H87V52.5H85.2L88 56.5 90.8 52.5H89V49.5H98V52.5H96L90.7 59.2 96.5 66H98.5V69H88V66H90L87.2 62 84.3 66H86.3V69H77V66H79.2L84.8 59 79.3 52.5H77ZM101.5 49.5H115V52.5H111.3V66H115V69H101.5V66H105.2V52.5H101.5Z" />
@@ -224,7 +242,7 @@ function CarCard({ v }: { v: Vehicle }) {
   return (
     <section aria-label={t("reg_car")} class="on-taxi flex flex-col gap-4 rounded-[20px] p-4">
       <div class="flex items-center justify-between gap-2">
-        <div class="min-w-0 flex-1"><div class="text-[32px] font-black leading-none wrap-break-word">{v.brand}</div>
+        <div class="min-w-0 flex-1"><div class="text-[32px] font-black leading-none wrap-break-word max-[350px]:text-[26px]">{v.brand}</div>
           <ul class="mt-3 flex flex-col gap-1.5">
             <li class={li} aria-label={`${t("car_color")}: ${colorText(v.color, alpha())}`}><svg width="26" viewBox="0 0 32 32" class="shrink-0" fill="#14213d" aria-hidden="true"><path stroke="#14213d" stroke-width="2.6" fill="#f4f5f3" d="M16 3.5C8.5 3.5 3 8.7 3 15.8S8.7 28.5 15.5 28.5C18 28.5 19 27 18.6 25.2 18 22.8 19 21 21.7 21H24.5C27.3 21 29 19 29 16 29 8.5 23.5 3.5 16 3.5Z" /><circle cx="9.5" cy="15.5" r="2.2" /><circle cx="14" cy="9.7" r="2.2" /><circle cx="21.3" cy="11.2" r="2.2" /></svg>{PAINT[v.color] ? v.color : colorText(v.color, alpha())}</li>
             <li class={li} aria-label={`${t("car_seats")}: ${v.seats}`}><svg width="26" viewBox="0 0 32 32" class="shrink-0" fill="none" stroke="#14213d" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="13.5" cy="6" r="4" fill="#14213d" stroke="none" /><path stroke-width="5.2" d="M13.7 14.5 15.3 21.3H22L24 28" /><path stroke-width="2.8" d="M5.5 11.5 8.3 24.3Q8.9 27.3 12 27.3H17" /></svg>{v.seats}</li>
@@ -241,10 +259,15 @@ function CarCard({ v }: { v: Vehicle }) {
 
 function NameSheet({ onClose }: { onClose: () => void }) {
   const [name, setName] = useState(S.me!.name), [busy, setBusy] = useState(false);
+  const save = async (close: () => void) => {
+    if (busy || !name.trim()) return;
+    setBusy(true); const ok = await patchMe({ name: name.trim() }); setBusy(false);
+    if (ok) { toast(t("saved")); close(); }
+  };
   return (
     <Sheet title={t("name")} onClose={onClose}>{(close) => <>
-      <input class="field" aria-label={t("name")} maxLength={LIMITS.nameLen} value={name} onInput={(e) => setName(e.currentTarget.value)} />
-      <Btn busy={busy} disabled={!name.trim()} onClick={async () => { setBusy(true); const ok = await patchMe({ name: name.trim() }); setBusy(false); if (ok) { toast(t("saved")); close(); } }}>{t("save")}</Btn>
+      <input class="field" enterKeyHint="done" onKeyDown={enter(() => void save(close))} aria-label={t("name")} maxLength={LIMITS.nameLen} value={name} onInput={(e) => setName(e.currentTarget.value)} />
+      <Btn busy={busy} disabled={!name.trim()} onClick={() => save(close)}>{t("save")}</Btn>
     </>}</Sheet>
   );
 }
@@ -279,7 +302,8 @@ export function Profile({ onDelete }: { onDelete: () => void }) {
       {sheet === "delete" && <Confirm title={t("delete_q")} text={t("delete_d")} yes={t("delete_yes")} onClose={shut} onYes={async () => {
         if (!(await run(() => call("DELETE", "/me")))) return;
         stopLive(); toast(t("deleted")); onDelete();
-        set({ me: { ...me!, name: "", phone: null, role: null, alphabet: null, vehicle: null }, mine: [], last: null, savedAt: 0, filter: EMPTY, ways: [], view: { name: "list" } });
+        setMe({ ...me!, name: "", phone: null, role: null, alphabet: null, vehicle: null });
+        set({ mine: [], last: null, savedAt: 0, filter: EMPTY, ways: [], view: { name: "list" } });
         forget();
       }} />}
     </Page>

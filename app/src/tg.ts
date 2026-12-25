@@ -8,6 +8,7 @@ interface WebApp {
   disableVerticalSwipes?(): void;
   requestContact(cb: (ok: boolean) => void): void;
   requestWriteAccess(cb: (ok: boolean) => void): void;
+  openTelegramLink?(url: string): void;
   showConfirm(text: string, cb: (ok: boolean) => void): void;
   onEvent(e: string, cb: () => void): void;
   BackButton: { show(): void; hide(): void; onClick(cb: () => void): void; offClick(cb: () => void): void };
@@ -41,13 +42,16 @@ export function earlyTheme() {
   document.documentElement.toggleAttribute("data-dark", dark);
 }
 
-let loading: Promise<boolean> | null = null;
+let ready = () => {}, loading: Promise<boolean> | null = null;
+/** Skript har yuklanganda: kechikib kelsa ham «Orqaga» tugmasi ulanadi */
+export const onTelegram = (f: () => void) => { ready = f; };
 /** Bitta yuklash: parallel chaqiruvlar shuni kutadi, xatodan keyin qayta urinsa bo'ladi */
 export const loadTelegram = () => (loading ??= inject().then((ok) => { if (!ok) loading = null; return ok; }));
 function inject(): Promise<boolean> {
   return new Promise((done) => {
     const s = document.createElement("script");
     s.src = "https://telegram.org/js/telegram-web-app.js";
+    setTimeout(done, 10_000, false); // osilib qolsa kutilmaydi: kech kelsa ham ishlatiladi, keyingi urinish yangidan yuklaydi
     s.onerror = () => done(false);
     s.onload = () => {
       const w = window.Telegram?.WebApp;
@@ -57,7 +61,7 @@ function inject(): Promise<boolean> {
       if (w.isVersionAtLeast("7.7")) w.disableVerticalSwipes?.();
       const theme = () => document.documentElement.toggleAttribute("data-dark", w.colorScheme === "dark");
       theme(); w.onEvent("themeChanged", theme);
-      done(true);
+      ready(); done(true);
     };
     document.head.append(s);
   });
@@ -70,15 +74,20 @@ export const haptic = (k: "tap" | "ok" | "err") => {
 export const ask = (text: string) => new Promise<boolean>((r) => {
   if (app?.isVersionAtLeast("6.2")) app.showConfirm(text, r); else r(confirm(text));
 });
-const request = async (name: "requestContact" | "requestWriteAccess") => {
-  await loadTelegram();
-  return new Promise<boolean>((r) => {
-    if (!app?.isVersionAtLeast("6.9")) return r(false);
-    try { app[name]((ok) => r(!!ok)); } catch { r(false); }
+/** "net": skript kelmadi, "old": Telegram bu so'rovni bilmaydi. Javob umuman kelmasa, bir daqiqadan keyin rad etilgan hisoblanadi */
+const request = async (name: "requestContact" | "requestWriteAccess"): Promise<"ok" | "no" | "old" | "net"> => {
+  if (!app) await loadTelegram();
+  return new Promise((r) => {
+    if (!app) return r("net");
+    if (!app.isVersionAtLeast("6.9")) return r("old");
+    setTimeout(r, 60_000, "no");
+    try { app[name]((ok) => r(ok ? "ok" : "no")); } catch { r("no"); }
   });
 };
 export const shareContact = () => request("requestContact");
-export const allowWrite = () => (app?.initDataUnsafe.user?.allows_write_to_pm ? Promise.resolve(true) : request("requestWriteAccess"));
+export const allowWrite = async () => !!app?.initDataUnsafe.user?.allows_write_to_pm || (await request("requestWriteAccess")) === "ok";
+
+export const openChat = (url: string) => { if (app?.isVersionAtLeast("6.1") && app.openTelegramLink) app.openTelegramLink(url); else open(url); };
 
 export async function copyText(s: string): Promise<boolean> {
   try { await navigator.clipboard.writeText(s); return true; } catch { /* eski usul */ }

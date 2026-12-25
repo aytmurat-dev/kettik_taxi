@@ -61,7 +61,7 @@ describe("alifbo", () => {
   it("kirill matnlarda lotin harf qolmaydi", () => {
     for (const [k, v] of Object.entries({ ...APP, ...BOT, ...ADMIN })) {
       const s = toCyr(v).replace(/\{\w+\}|<\/?\w+>/g, "");
-      expect(s, k).not.toMatch(k === "e_plate" ? /$^/ : /[a-zıǵńóúá]/i);
+      expect(s, k).not.toMatch(/[a-zıǵńóúá]/i);
     }
   });
 });

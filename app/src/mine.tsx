@@ -1,36 +1,45 @@
+import type { ComponentChildren } from "preact";
 import { useRef, useState } from "preact/hooks";
-import { timeOf } from "../../shared/time";
+import { bt } from "../../shared/texts";
+import { dateOf, timeOf } from "../../shared/time";
 import type { MyPost, Op } from "../../shared/types";
-import { countOf, doOp, go, matching, newAd, now, openAds, ownAd, prefill, price, set, t, toast, useStore, when } from "./store";
+import { prefill } from "./logic";
+import { S, alpha, countOf, doOp, go, matching, newAd, now, openAds, ownAd, price, resub, set, t, toast, useStore, when } from "./store";
 import { CallBtn } from "./list";
-import { Brief, Btn, Card, Choice, Confirm, Icon, Logo, Page, PeopleBadge, Person, SeatBadge, SeatsK, Title, btn, wayName, wayStops } from "./ui";
+import { Brief, Btn, Card, Choice, Confirm, Icon, Loader, Logo, Page, PeopleBadge, Person, SeatBadge, SeatsK, Stale, Title, btn, wayName, wayStops } from "./ui";
 
 const Info = ({ p }: { p: MyPost }) => <div><h1 class="text-[21px] font-black leading-[1.2] wrap-break-word">{wayName(p)}</h1><div class="text-[15px] font-medium wrap-break-word">{wayStops(p)} · <span class="whitespace-nowrap">{p.kind === "pass" ? when(p) : price(p.price)}</span></div></div>;
 const yellow = "flex flex-col gap-3.5 rounded-3xl bg-head p-4";
 
-function Active({ p }: { p: MyPost }) {
-  const pass = p.kind === "pass", n = countOf(p), full = !pass && !n, last = useRef<Partial<Record<Op, number>>>({}), [ask, setAsk] = useState(false);
+function Active({ p, notice }: { p: MyPost; notice: ComponentChildren }) {
+  const pass = p.kind === "pass", n = countOf(p), full = !pass && !n, last = useRef<Partial<Record<Op, number>>>({}), [ask, setAsk] = useState(false), [busy, setBusy] = useState<Op | null>(null);
   // Tasodifiy ikki marta tegish bitta bosish hisoblanadi
   const seat = (op: Op) => { const x = Date.now(); if (x - (last.current[op] ?? 0) < 250) return; last.current[op] = x; void doOp(p, op); };
+  const act = async (op: Op, then?: () => void) => { setBusy(op); const ok = await doOp(p, op); setBusy(null); if (ok) then?.(); };
+  const wait = (op: Op) => ({ busy: busy === op, disabled: !!busy && busy !== op });
+  const until = bt(alpha(), "until", { t: dateOf(p.exp) === dateOf(now()) ? timeOf(p.exp) : when({ at: p.exp, kind: p.kind }) });
   const big = (op: Op, sign: string, label: string, off: boolean, main: boolean) => (
     <button type="button" disabled={off} onClick={() => seat(op)} class={`flex min-h-[76px] flex-col items-center justify-center gap-0.5 rounded-[20px] text-[17px] font-bold disabled:opacity-35 ${main ? "bg-main text-onmain" : "bg-card inset-ring-2 inset-ring-line"}`}><span class="text-[32px] font-black leading-none">{sign}</span>{label}</button>
   );
   const near = full || pass ? [] : matching(p, n);
   return <>
     <section class={yellow}>
-      <Info p={p} />
-      <SeatsK taken={pass ? Math.min(4, n) : p.total - n} total={pass ? Math.min(4, n) : p.total} n={n} label={t(pass ? "people_now" : "free_now")} />
+      <div class="flex flex-col gap-1.5"><Info p={p} />
+        <div class="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[15px] font-medium"><Icon n="clock" class="size-[17px]" />{until}{!notice && <Stale class="ml-auto" />}</div></div>
+      <SeatsK taken={pass ? n : p.total - n} total={pass ? n : p.total} n={n} label={t(pass ? "people_now" : "free_now")} />
     </section>
+    {/* Bot so'rovi bilan bir vaqtda: xabar kelmagan odam ham e'lonini saqlab qoladi */}
+    {p.exp - now() <= S.warn * 60 && <Btn kind="plain" icon="clock" {...wait("extend")} onClick={() => act("extend", () => toast(bt(alpha(), "a_ext", { t: timeOf(S.mine.find((x) => x.id === p.id)?.exp ?? p.exp) })))}>{bt(alpha(), "b_extend")}</Btn>}
     <div class="grid grid-cols-2 gap-2.5">
       {pass ? <>{big("part", "−1", t("parted"), n <= 1, false)}{big("join", "+1", t("joined"), n >= 20, false)}</>
         : <>{big("free", "−1", t("left"), n >= p.total, false)}{big("take", "+1", t("took"), full, true)}</>}
     </div>
     {/* Rejadagi e'londa «Kettim» jo'nashga bir soat qolganda chiqadi */}
-    {!pass && (p.at === null || p.at - now() < 3600) && <button type="button" class={`${btn(full ? "main" : "ghost")} min-h-[54px]! text-lg! font-bold! ${full ? "" : "bg-card text-ink!"}`} onClick={async () => { if (await doOp(p, "depart")) go({ name: "bye", p }); }}>{t("departed")}<Icon n="go" class={`size-[22px] ${full ? "text-accent" : ""}`} w={2.6} /></button>}
+    {!pass && (p.at === null || p.at - now() < 3600) && <button type="button" disabled={!!busy} aria-busy={busy === "depart"} class={`${btn(full ? "main" : "ghost")} min-h-[54px]! text-lg! font-bold! ${full ? "" : "bg-card text-ink!"}`} onClick={() => act("depart", () => go({ name: "bye", p }))}>{t("departed")}{busy === "depart" ? <Loader class={`size-[22px] ${full ? "text-accent" : ""}`} /> : <Icon n="go" class={`size-[22px] ${full ? "text-accent" : ""}`} w={2.6} />}</button>}
     {full && <p class="mx-1.5 my-0.5 leading-[1.35] text-pretty">{t("full_d")}</p>}
     {pass && <>
       <p class="mx-1.5 my-0.5 leading-[1.35] text-pretty">{t("pass_d")}</p>
-      <Btn icon="check" class="min-h-16! text-[19px]!" onClick={async () => { if (await doOp(p, "found")) toast(t("closed")); }}>{t("found")}</Btn>
+      <Btn icon="check" class="min-h-16! text-[19px]!" {...wait("found")} onClick={() => act("found", () => toast(t("closed")))}>{t("found")}</Btn>
     </>}
     {!pass && !full && <section class="rounded-[20px] bg-card pt-3 pr-3 pb-1 pl-3.5">
       <h2 class="mb-1 text-sm font-medium text-dim">{t("match")}</h2>
@@ -40,11 +49,11 @@ function Active({ p }: { p: MyPost }) {
           <span class="min-w-0 flex-1"><span class="block text-[17px] font-bold leading-[1.2] wrap-break-word">{x.name}</span><span class="block text-sm text-dim wrap-break-word">{timeOf(x.at ?? x.upd)} · {wayStops(x)}{x.note && ` · ${x.note}`}</span></span>
           <CallBtn p={x} class="h-12 w-[52px] rounded-[13px]" />
         </li>
-      ))}</ul> : <p class="pt-1.5 pb-3">{t("empty_pass")}</p>}
+      ))}</ul> : !S.fresh && !notice ? <p role="status" aria-label={t("loading")} class="a-late pt-1.5 pb-3"><Loader /></p> : <p class="pt-1.5 pb-3">{t("empty_pass")}</p>}
     </section>}
     {!pass && openAds().length === 1 && <Btn kind="ghost" icon="ad" class="text-ink!" onClick={() => newAd({ ...prefill(p, "repeat"), kind: p.kind === "now" ? "sched" : "now" })}>{t(p.kind === "now" ? "add_sched" : "add_now")}</Btn>}
-    <Btn kind="danger" onClick={() => setAsk(true)}>{t("close_ad")}</Btn>
-    {ask && <Confirm title={t("close_q")} yes={t("close_yes")} onClose={() => setAsk(false)} onYes={() => void doOp(p, "close")}><Brief p={p} extra={<AdBadge p={p} />} /></Confirm>}
+    <Btn kind="danger" {...wait("close")} onClick={() => setAsk(true)}>{t("close_ad")}</Btn>
+    {ask && <Confirm title={t("close_q")} yes={t("close_yes")} onClose={() => setAsk(false)} onYes={() => void act("close")}><Brief p={p} extra={<AdBadge p={p} />} /></Confirm>}
   </>;
 }
 export const AdBadge = ({ p }: { p: MyPost }) => (p.kind === "pass" ? <PeopleBadge n={countOf(p)} /> : <SeatBadge n={countOf(p)} />);
@@ -76,13 +85,14 @@ function None() {
   </>;
 }
 
-export function Mine() {
+export function Mine({ notice }: { notice?: ComponentChildren }) {
   useStore();
   const p = ownAd(), two = openAds().length > 1;
   return (
     <Page class="pt-4!">
-      {two && <Choice label={t("when")} value={p!.kind} onPick={(k) => set({ sched: k === "sched" })} options={openAds().sort((a, b) => (a.at ?? 0) - (b.at ?? 0)).map((x) => [x.kind, when(x)])} />}
-      {p ? <Active key={p.id} p={p} /> : <None />}
+      {notice}
+      {two && <Choice label={t("when")} value={p!.kind} onPick={(k) => { set({ sched: k === "sched" }); resub(); }} options={openAds().sort((a, b) => (a.at ?? 0) - (b.at ?? 0)).map((x) => [x.kind, when(x)])} />}
+      {p ? <Active key={p.id} p={p} notice={notice} /> : <None />}
     </Page>
   );
 }
@@ -90,7 +100,7 @@ export function Mine() {
 /** «Kettim» dan keyingi to'liq ekran */
 export function Bye({ p }: { p: MyPost }) {
   return (
-    <div class="on-taxi flex min-h-dvh flex-col overflow-hidden"><div class="mx-auto flex w-full max-w-lg flex-1 flex-col px-4 pb-6">
+    <div class="on-taxi flex min-h-dvh flex-col overflow-hidden"><div class="mx-auto flex w-full safe-b6 max-w-lg flex-1 flex-col px-4">
       <div class="flex flex-1 flex-col items-center justify-center gap-[34px] py-8">
         <Logo class="a-leave h-[220px] w-[190px]" />
         <div class="text-center"><h1 class="text-[40px] font-black leading-[1.1]">{t("bye")}</h1><div class="mt-2 text-lg font-bold">{wayName(p)}</div></div>

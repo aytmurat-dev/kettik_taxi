@@ -7,20 +7,21 @@ import { toCyr } from "../../shared/translit";
 import type { MyPost } from "../../shared/types";
 import { alpha, call, go, now, price, run, t, toast, when } from "./store";
 import { ask } from "./tg";
-import { Btn, Card, Choice, Confirm, Field, Head, Icon, Loader, Page, Plate, RouteRows, Sheet, Square, Stepper, Switch } from "./ui";
+import { Btn, Card, Choice, Confirm, Field, Head, Icon, Loader, Page, Plate, RouteRows, Sheet, Square, Stepper, Switch, enter } from "./ui";
 
 const a = (k: AdminKey, v?: Record<string, string | number>) => tr(ADMIN[k], alpha(), v);
 const day = (s: number) => dateOf(s).slice(5).split("-").reverse().join(".");
 const stamp = (s: number) => (dateOf(s) === dateOf(now()) ? "" : `${day(s)} `) + timeOf(s);
 
-function useLoad<T>(path: string): [T | null, () => Promise<void>] {
-  const [d, setD] = useState<T | null>(null);
-  const load = async () => { const r = await run(() => call<T>("GET", `/admin${path}`)); if (r) setD(r); };
+/** Uchinchisi: yuklanmadi, shu bilan qayta urinsa bo'ladi */
+function useLoad<T>(path: string): [T | null, () => Promise<void>, (() => void) | undefined] {
+  const [d, setD] = useState<T | null>(null), [bad, setBad] = useState(false);
+  const load = async () => { setBad(false); const r = await run(() => call<T>("GET", `/admin${path}`)); if (r) setD(r); else setBad(true); };
   useEffect(() => { void load(); }, [path]);
-  return [d, load];
+  return [d, load, bad && !d ? load : undefined];
 }
-const Rows = ({ list, none = "a_none", children }: { list: unknown[] | null; none?: AdminKey; children?: ComponentChildren }) =>
-  !list ? <p role="status" aria-label={t("loading")} class="a-late grid place-items-center py-10"><Loader class="size-9" /></p> : list.length ? <>{children}</> : <p class="py-10 text-center text-[17px] text-dim">{a(none)}</p>;
+const Rows = ({ list, none = "a_none", retry, children }: { list: unknown[] | null; none?: AdminKey; retry?: () => void; children?: ComponentChildren }) =>
+  !list && retry ? <Btn kind="plain" icon="redo" onClick={retry}>{t("retry")}</Btn> : !list ? <p role="status" aria-label={t("loading")} class="a-late grid place-items-center py-10"><Loader class="size-9" /></p> : list.length ? <>{children}</> : <p class="py-10 text-center text-[17px] text-dim">{a(none)}</p>;
 const low = "min-h-[52px]! text-base!";
 
 // ---------- Bosh sahifa ----------
@@ -35,13 +36,14 @@ type Tab = (typeof MENU)[number];
 interface Stats { today: number; filled: number; drivers: number; users: number; reports: number; bot: number; pct: number; usage: ({ at: number } & Record<string, number>) | null; free: Record<string, number> }
 
 function Home({ onOpen }: { onOpen: (k: Tab) => void }) {
-  const [s] = useLoad<Stats>("/stats");
+  const [s, , retry] = useLoad<Stats>("/stats");
   const bar = (label: string, n: number, max: number) => {
     const p = Math.round((n / max) * 100);
     return <div><div class="flex justify-between gap-3"><span>{label}</span><b class="nums">{p}%</b></div><div role="progressbar" aria-label={label} aria-valuenow={p} aria-valuemin={0} aria-valuemax={100} class="mt-[5px] h-2.5 overflow-hidden rounded bg-track"><div class={`h-full rounded ${p >= 90 ? "bg-red" : p >= 70 ? "bg-taxi" : "bg-ink"}`} style={{ width: `${Math.min(100, p)}%` }} /></div></div>;
   };
   const badge: Partial<Record<Tab, number>> = { reports: s?.reports };
   return <>
+    {retry && <Rows list={null} retry={retry} />}
     <div class="grid grid-cols-2 gap-2.5">{([["a_today", s?.today], ["a_full", s?.filled], ["a_drivers", s?.drivers], ["a_users", s?.users]] as const).map(([k, n]) => <div class="rounded-[20px] bg-card px-4 pt-3 pb-[13px]"><div class="nums text-[32px] font-black leading-[1.1]">{n ?? "…"}</div><div class="text-[15px] leading-tight text-dim wrap-break-word">{a(k)}</div></div>)}</div>
     <div class="overflow-hidden rounded-[20px] bg-card">{MENU.map((k) => (
       <button type="button" onClick={() => onOpen(k)} class="flex min-h-14 w-full items-center gap-3.5 border-line pr-3.5 pl-4 text-left text-[17px] font-bold not-first:border-t">
@@ -62,18 +64,20 @@ interface PlacesData { districts: (Place & { enabled: number })[]; stops: (Place
 interface Edit { title: string; path: string; method: string; p: Place | null; extra?: object }
 function PlaceEdit({ e: x, onSave, onClose }: { e: Edit; onSave: (b: { lat: string; cyr: string }) => Promise<boolean>; onClose: () => void }) {
   const [lat, setLat] = useState(x.p?.lat ?? ""), [cyr, setCyr] = useState(x.p?.cyr ?? ""), [own, setOwn] = useState(!!x.p), [busy, setBusy] = useState(false);
+  const save = async (close: () => void) => { if (busy || !lat.trim() || !cyr.trim()) return; setBusy(true); const ok = await onSave({ lat, cyr }); setBusy(false); if (ok) close(); };
   return <Sheet title={x.title} onClose={onClose}>{(close) => <>
-    <Field label={a("a_lat")}><input class="field" maxLength={40} value={lat} onInput={(e) => { const v = e.currentTarget.value; setLat(v); if (!own) setCyr(toCyr(v)); }} /></Field>
-    <Field label={a("a_cyr")}><input class="field" maxLength={40} value={cyr} onInput={(e) => { setOwn(true); setCyr(e.currentTarget.value); }} /></Field>
+    <Field label={a("a_lat")}><input class="field" enterKeyHint="done" onKeyDown={enter(() => void save(close))} maxLength={40} value={lat} onInput={(e) => { const v = e.currentTarget.value; setLat(v); if (!own) setCyr(toCyr(v)); }} /></Field>
+    <Field label={a("a_cyr")}><input class="field" enterKeyHint="done" onKeyDown={enter(() => void save(close))} maxLength={40} value={cyr} onInput={(e) => { setOwn(true); setCyr(e.currentTarget.value); }} /></Field>
     {!x.p && <p class="mx-0.5 text-[15px] text-dim">{a("a_cyr_d")}</p>}
-    <Btn busy={busy} disabled={!lat.trim() || !cyr.trim()} onClick={async () => { setBusy(true); const ok = await onSave({ lat, cyr }); setBusy(false); if (ok) close(); }}>{t("save")}</Btn>
+    <Btn busy={busy} disabled={!lat.trim() || !cyr.trim()} onClick={() => save(close)}>{t("save")}</Btn>
   </>}</Sheet>;
 }
 function PlacesView() {
-  const [d, load] = useLoad<PlacesData>("/places");
+  const [d, load, retry] = useLoad<PlacesData>("/places");
   const [open, setOpen] = useState<number | null>(null), [edit, setEdit] = useState<Edit | null>(null);
-  if (!d) return <Rows list={null} />;
-  const send = async (method: string, path: string, body: object) => { const ok = !!(await run(() => call(method, `/admin${path}`, body))); if (ok) await load(); return ok; };
+  if (!d) return <Rows list={null} retry={retry} />;
+  // Xatodan keyin ham yangilanadi: javobi yo'qolgan o'zgarish yozilgan bo'lishi mumkin
+  const send = async (method: string, path: string, body: object) => { const ok = !!(await run(() => call(method, `/admin${path}`, body))); await load(); return ok; };
   const up = (kind: "districts" | "stops", list: Place[], i: number) => {
     const ids = list.map((x) => x.id); [ids[i], ids[i - 1]] = [ids[i - 1], ids[i]];
     return <Square n="up" icon="size-[22px]" class="size-11 rounded-xl bg-track" aria-label={`${a("a_up")}: ${list[i].lat}`} disabled={!i} onClick={() => send("PUT", `/${kind}/order`, { ids })} />;
@@ -123,19 +127,19 @@ const Who = ({ name, phone, plate }: { name: string; phone: string | null; plate
 
 interface Rep { post: number; reason: string; at: number; reporter: number; owner: number; name: string; phone: string | null; plate: string | null; blocked: number; total: number }
 function ReportsView() {
-  const [l, load] = useLoad<Rep[]>("/reports");
-  return <Rows list={l} none="a_none_rep">{l?.map((r) => <Card key={`${r.post}-${r.reporter}`}>
+  const [l, load, retry] = useLoad<Rep[]>("/reports");
+  return <Rows list={l} retry={retry} none="a_none_rep">{l?.map((r) => <Card key={`${r.post}-${r.reporter}`}>
     <div class="flex items-baseline justify-between gap-2.5"><h2 class="text-xl font-black text-danger">{t(`r_${r.reason}` as AppKey)}</h2><span class="nums text-[15px] text-dim">{stamp(r.at)}</span></div>
     <Who {...r} /><div class="text-[15px] text-dim">{a("a_rep_of", { n: r.total })}</div>
     <div class="grid grid-cols-2 gap-2.5"><BlockBtn id={r.owner} name={r.name} blocked={!!r.blocked} after={load} /><Btn icon="check" class={low} onClick={async () => { if (await run(() => call("POST", "/admin/reports/done", { post: r.post, reporter: r.reporter }))) await load(); }}>{a("a_done")}</Btn></div>
   </Card>)}</Rows>;
 }
 function PostsView() {
-  const [l, load] = useLoad<(MyPost & { owner: number })[]>("/posts"), [kind, setKind] = useState<"taxi" | "pass">("taxi");
+  const [l, load, retry] = useLoad<(MyPost & { owner: number })[]>("/posts"), [kind, setKind] = useState<"taxi" | "pass">("taxi");
   const of = (k: "taxi" | "pass") => l?.filter((p) => (p.kind === "pass") === (k === "pass")) ?? null;
   return <>
     <Choice label={a("a_posts")} value={kind} onPick={setKind} options={[["taxi", `${t("taxis")} (${of("taxi")?.length ?? "…"})`], ["pass", `${t("passengers")} (${of("pass")?.length ?? "…"})`]]} />
-    <Rows list={of(kind)}>{of(kind)?.map((p) => <Card key={p.id}>
+    <Rows list={of(kind)} retry={retry}>{of(kind)?.map((p) => <Card key={p.id}>
       <div class="flex items-start justify-between gap-2.5"><div class="min-w-0"><h2 class="text-xl font-black leading-[1.15] wrap-break-word">{p.name}</h2><div class="mt-0.5 text-[15px] text-dim">{p.at === null ? timeOf(p.upd) : when(p)}</div></div>{p.car && <Plate p={p.car.plate} class="text-[15px]" />}</div>
       <RouteRows p={p} /><div class="font-bold wrap-break-word">{p.kind === "pass" ? [t("people_n", { n: p.people }), p.note].filter(Boolean).join(" · ") : `${t("seats_n", { n: p.free })} · ${price(p.price)}`}</div>
       <BlockBtn id={p.owner} name={p.name} after={load} />
@@ -144,18 +148,19 @@ function PostsView() {
 }
 interface U { id: number; name: string; phone: string | null; plate: string | null; blocked: boolean; open: number; reports: number }
 function UsersView() {
-  const [q, setQ] = useState(""), [l, setL] = useState<U[] | null>(null), [n, setN] = useState(0);
+  const [q, setQ] = useState(""), [l, setL] = useState<U[] | null>(null), [n, setN] = useState(0), [bad, setBad] = useState(false);
   const ok = q.replace(/\D/g, "").length >= 4 || !!normPlate(q);
   // Yozib bo'lishi kutiladi: har harfga so'rov ketmaydi, kechikkan eski javob esa tashlanadi
   useEffect(() => {
+    setBad(false);
     if (!ok) return setL(null);
     let live = true;
-    const i = setTimeout(async () => { const r = await run(() => call<U[]>("GET", `/admin/users?q=${encodeURIComponent(q)}`)); if (r && live) setL(r); }, 400);
+    const i = setTimeout(async () => { const r = await run(() => call<U[]>("GET", `/admin/users?q=${encodeURIComponent(q)}`)); if (live) { if (r) setL(r); else setBad(true); } }, 400);
     return () => { live = false; clearTimeout(i); };
   }, [q, n]);
   return <>
-    <label class="flex min-h-14 items-center gap-3 rounded-2xl bg-card px-4 inset-ring-2 inset-ring-line"><span class="text-dim"><Glyph n="find" /></span><input type="search" aria-label={a("a_find")} placeholder={a("a_find")} class="h-[52px] min-w-0 flex-1 bg-transparent text-[17px] font-medium outline-none" value={q} onInput={(e) => setQ(e.currentTarget.value)} /></label>
-    {ok && <Rows list={l} none="a_none_user">{l?.map((u) => <Card key={u.id}>
+    <label class="flex min-h-14 items-center gap-3 rounded-2xl bg-card px-4 inset-ring-2 inset-ring-line focus-within:inset-ring-ink"><span class="text-dim"><Glyph n="find" /></span><input type="search" enterKeyHint="search" aria-label={a("a_find")} placeholder={a("a_find")} class="h-[52px] min-w-0 flex-1 bg-transparent text-[17px] font-medium outline-none" value={q} onInput={(e) => setQ(e.currentTarget.value)} /></label>
+    {ok && <Rows list={bad ? null : l} retry={bad ? () => setN(n + 1) : undefined} none="a_none_user">{l?.map((u) => <Card key={u.id}>
       <Who {...u} />
       <div class="flex items-center gap-2 text-[15px] text-dim"><span>{a("a_open_n", { n: u.open })} · {a("a_rep_n", { n: u.reports })} · ID {u.id}</span>{u.blocked && <span class="ml-auto rounded-lg bg-danger/12 px-2.5 py-[3px] font-bold text-danger">{a("a_blocked")}</span>}</div>
       <BlockBtn id={u.id} name={u.name} blocked={u.blocked} after={() => setN(n + 1)} />
@@ -165,8 +170,8 @@ function UsersView() {
 
 // ---------- Sozlamalar, jurnal ----------
 function SettingsView() {
-  const [s, load] = useLoad<{ duration: number; warn: number }>("/settings"), [v, setV] = useState<{ duration: number; warn: number } | null>(null), [busy, setBusy] = useState(false);
-  if (!s) return <Rows list={null} />;
+  const [s, load, retry] = useLoad<{ duration: number; warn: number }>("/settings"), [v, setV] = useState<{ duration: number; warn: number } | null>(null), [busy, setBusy] = useState(false);
+  if (!s) return <Rows list={null} retry={retry} />;
   const cur = v ?? s;
   const card = (k: "duration" | "warn", title: AdminKey, text: AdminKey, min: number, max: number, step: number, onSet: (n: number) => void) => (
     <Card><div><h2 class="text-lg font-black">{a(title)}</h2><p class="mt-1 leading-[1.35] text-dim">{a(text)}</p></div>
@@ -179,9 +184,9 @@ function SettingsView() {
   </>;
 }
 function LogView() {
-  const [l] = useLoad<{ id: number; adminId: number; action: string; detail: string; createdAt: number }[]>("/log");
+  const [l, , retry] = useLoad<{ id: number; adminId: number; action: string; detail: string; createdAt: number }[]>("/log");
   const today = dateOf(now()), days = [...new Set(l?.map((x) => dateOf(x.createdAt)))];
-  return <Rows list={l}>{days.map((k) => {
+  return <Rows list={l} retry={retry}>{days.map((k) => {
     const of = l!.filter((x) => dateOf(x.createdAt) === k);
     return <><h2 class="mx-0.5 mt-1.5 text-[15px] font-bold text-dim">{k === today ? t("today") : k === dateOf(now() - DAY) ? a("a_yesterday") : day(of[0].createdAt)}</h2>
       <ul class="rounded-[20px] bg-card px-4 py-1">{of.map((x) => (

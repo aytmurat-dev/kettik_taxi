@@ -125,7 +125,7 @@ try {
 
   log("profil: rol almashadi, mashina o'zgaradi");
   await nav(d, "Profil"); await d.shot("28-profil"); await d.btn("Mashinanı ózgertiw").click(); assert.equal(await d.page.getByLabel("Mámleketlik nomeri").inputValue(), "A 123 BC"); await radio(d.page, "Mámleketlik").click(); await d.page.getByLabel("Mámleketlik nomeri").fill("456xyz"); await d.btn("Saqlaw").click(); await d.page.getByRole("img", { name: /95 456 XYZ/ }).waitFor();
-  await d.btn("Telefon nomerin ózgertiw").click(); await sleep(300); await d.shot("29-telefon-oynasi"); await d.btn(share).click(); await d.page.getByText("Nomer jańalandı").waitFor({ timeout: 9000 }); await d.page.getByRole("dialog").waitFor({ state: "detached" });
+  await d.btn("Telefon nomerin ózgertiw").click(); await sleep(300); await d.shot("29-telefon-oynasi"); await d.btn(share).click(); await d.page.getByText("Nomer ózgermedi").waitFor({ timeout: 9000 }); await d.page.getByRole("dialog").waitFor({ state: "detached" });
   await radio(d.page, "Jolawshı").click(); await d.page.getByRole("navigation").getByRole("button", { name: "Taksiler" }).waitFor();
   await nav(p, "Профил"); await radio(p.page, "Айдаўшы").click(); await p.btn("Аўа, алмастырыў").click(); await p.page.getByText("Машинаңызды қосың").waitFor(); await p.shot("30-mashinasiz");
 
