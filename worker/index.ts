@@ -21,6 +21,8 @@ app.post("/bot/setup", async (c) => {
   if (!(await sameSecret(c.req.header("x-setup-key") ?? "", c.env.WEBHOOK_SECRET))) return c.body(null, 401);
   try { return c.json(await setupBot(c.env)); } catch (e) { return c.json({ error: e instanceof Error ? e.message : String(e) }, 500); }
 });
+/** Ilova brauzerda ochilganda bot nomini bilmaydi: havola shu yerdan yo'naltiriladi */
+app.get("/bot/open", (c) => c.redirect(`https://t.me/${c.env.BOT_USERNAME}`));
 app.notFound((c) => c.json({ e: "bad" }, 404));
 
 /** Bir xil xato haqida adminga soatiga ko'pi bilan bir marta yoziladi */
@@ -32,7 +34,7 @@ async function report(env: Env, where: string, e: unknown) {
 }
 
 app.onError((e, c) => {
-  if (e instanceof ApiError) return c.json({ e: e.code }, e.status);
+  if (e instanceof ApiError) return c.json({ e: e.code, support: e.code === "blocked" ? c.env.SUPPORT : undefined }, e.status);
   c.executionCtx.waitUntil(report(c.env, `${c.req.method} ${c.req.path.replace(/\d+/g, "N")}`, e));
   return isLimitError(e) ? c.json({ e: "limit" }, 503) : c.json({ e: "server" }, 500);
 });

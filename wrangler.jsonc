@@ -7,7 +7,9 @@
   "compatibility_date": "2026-12-01",
   "assets": {
     "directory": "./dist",
-    "not_found_handling": "single-page-application",
+    // Yo'q fayl 404 bo'lsin: ilova faqat "/" da ochiladi. "single-page-application" bo'lsa, eski versiyaning
+    // o'chgan /assets/ fayli o'rniga HTML ketib, brauzerda bir yilga keshlanib qolardi
+    "not_found_handling": "none",
     // Mini app fayllari Worker'ni ishga tushirmaydi: ular bepul
     "run_worker_first": ["/api/*", "/bot/*"]
   },
