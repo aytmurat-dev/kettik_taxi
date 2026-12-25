@@ -91,7 +91,7 @@ export async function call<T>(method: string, path: string, body?: unknown, trie
   const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 15_000);
   try {
     const res = await fetch(`/api${path}`, {
-      method, signal: stop.signal,
+      method, signal: stop.signal, keepalive: method !== "GET",
       headers: { authorization: `tma ${initData}`, ...(body === undefined ? {} : { "content-type": "application/json" }) },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
@@ -164,7 +164,7 @@ export function resub() {
 export function startLive(refresh = false) {
   wanted = true;
   clearTimeout(retry);
-  if (ws || !initData) return;
+  if (ws || !initData || !S.me || !isMember(S.me)) return; // raqami boshqa hisobga o'tgan odamni server rad etadi: qayta ulashguncha urinilmaydi
   const proto = btoa(initData).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
   // Yo'nalish manzilda ketadi: ro'yxat ulanish bilan birga keladi, alohida so'rov kutilmaydi
   const first = (sub = route()); full = false;
@@ -283,14 +283,17 @@ export function matching(p: MyPost, free: number): Post[] {
 export const newKey = () => crypto.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
 /** Bitta e'lonning bosishlari navbat bilan ketadi: server javobidagi son faqat undan oldingi bosishlarni o'z ichiga oladi */
 const queue = new Map<number, Promise<unknown>>();
+/** Ilova yopilayotgan bo'lishi mumkin: navbat kutilmaydi, qolgan bosishlar darhol ketadi. Tartibi muhim emas, son serverda hisoblanadi */
+const hidden = () => new Promise((r) => document.addEventListener("visibilitychange", r, { once: true }));
 export async function doOp(p: MyPost, op: Op): Promise<boolean> {
   const key = newKey();
   const d = op === "take" || op === "part" ? -1 : op === "free" || op === "join" ? 1 : 0;
   if (d) haptic("tap");
   if (d) set({ pending: [...S.pending, { key, post: p.id, d }] });
   // Aloqa uzilsa, o'sha kalit bilan qayta yuboriladi: amal ikki marta hisoblanmaydi
-  const ask = () => call<{ result: string; post: MyPost }>("POST", `/posts/${p.id}/op`, { op, key }, 3);
-  const turn = (queue.get(p.id) ?? Promise.resolve()).then(ask, ask); // oldingisi yetib bormasa ham, keyingisi yuboriladi
+  const ask = (tries: number) => call<{ result: string; post: MyPost }>("POST", `/posts/${p.id}/op`, { op, key }, tries);
+  // Oldingisi yetib bormasa, keyingisi ham yuboriladi, lekin bir marta: aloqasiz har bosish alohida kutilsa, son uzoq noto'g'ri turadi
+  const turn = Promise.race([queue.get(p.id), hidden()]).then(() => ask(3), () => ask(1));
   queue.set(p.id, turn);
   try {
     const r = await turn, over = r.post.status === "closed";

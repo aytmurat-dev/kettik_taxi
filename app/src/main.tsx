@@ -10,7 +10,7 @@ import { Car, Profile, Register } from "./profile";
 import { limitOver } from "./logic";
 import { ApiErr, S, alpha, boot, err, followLink, forget, go, now, openAds, set, startLive, t, useStore } from "./store";
 import "./style.css";
-import { app, earlyTheme, insideTelegram, loadTelegram, onTelegram, openChat, shown, userKey } from "./tg";
+import { closeApp, earlyTheme, insideTelegram, loadTelegram, onTelegram, openChat, shown, userKey } from "./tg";
 import { Btn, Icon, Loader, Logo, Message, Square, btn, syncBack } from "./ui";
 
 /** Admin bo'limi alohida fayl: oddiy foydalanuvchi uni yuklamaydi */
@@ -78,7 +78,7 @@ function App() {
   if (s.phase === "blocked") return <Message icon="lock" red title={t("blocked_t")} text={s.support ? t("blocked_d") : ""}>
     {s.support && <Btn icon="send" onClick={() => openChat(s.support)}>{t("support_b")}</Btn>}<Btn kind={s.support ? "plain" : "main"} icon="redo" onClick={start}>{t("retry")}</Btn>
   </Message>;
-  if (s.phase === "auth") return <Message icon="redo" title={t("auth_t")} text={t("auth_d")}><Btn icon="x" onClick={() => app?.close()}>{t("auth_b")}</Btn></Message>;
+  if (s.phase === "auth") return <Message icon="redo" title={t("auth_t")} text={t("auth_d")}><Btn icon="x" onClick={closeApp}>{t("auth_b")}</Btn></Message>;
   const saved = inside && !!s.places;
   if (s.phase === "limit" && !saved) return <Message icon="clock" title={t("limit_t")} text=""><Btn icon="redo" onClick={start}>{t("retry")}</Btn></Message>;
   if (s.phase === "offline" && !saved) return <Message icon="offline" title={t("offline_t")} text={t("offline_d")}><Btn icon="redo" onClick={start}>{t("retry")}</Btn></Message>;
@@ -110,8 +110,10 @@ function connect() { if (S.me && isMember(S.me)) { startLive(); followLink(); } 
 
 let again = 0, tries = 0;
 /** Aloqa bo'lmasa saqlangan ro'yxat ko'rinib turadi va o'zi qayta urinadi: 10 soniyadan 5 daqiqagacha, xato server limitini yeb qo'ymasin */
-const offline = () => { set({ phase: "offline" }); clearTimeout(again); again = window.setTimeout(start, Math.min(300_000, 10_000 * 2 ** tries++) * (0.8 + Math.random() * 0.4)); };
-addEventListener("online", () => { if (S.phase === "offline") void start(); });
+const offline = () => { set({ phase: "offline" }); clearTimeout(again); again = window.setTimeout(resume, Math.min(300_000, 10_000 * 2 ** tries++) * (0.8 + Math.random() * 0.4)); };
+/** Fonda urinilmaydi: ochilgan jonli ulanishni u yerda hech kim yopmaydi. Ekranga qaytganda darhol davom etadi */
+const resume = () => { if (S.phase === "offline" && !document.hidden) void start(); };
+addEventListener("online", resume); document.addEventListener("visibilitychange", resume);
 async function start() {
   clearTimeout(again);
   if (!S.me) set({ phase: "load" });
