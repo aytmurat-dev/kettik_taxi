@@ -1,7 +1,7 @@
 import { LIMITS, clean, int } from "../shared/rules";
 import { DAY, dateOf, toTs } from "../shared/time";
 import type { MyPost, Op, Post, PostKind, PostStatus } from "../shared/types";
-import { ApiError, hub, isLimitError, nowSec, sender, type Env } from "./env";
+import { ApiError, errText, hub, isLimitError, nowSec, sender, type Env } from "./env";
 
 /** Bazadagi e'lon, egasi va mashinasi bilan */
 export interface Row {
@@ -43,7 +43,7 @@ export async function publish(env: Env, rows: Row[]) {
     hub(env).apply(rows).catch(() => hub(env).apply(rows)), // bir marta qayta urinish; qolganini cron tenglaydi
     sender(env).kick(),
   ]);
-  if (live.status === "rejected" && !isLimitError(live.reason)) console.error("hub.apply", live.reason);
+  if (live.status === "rejected" && !isLimitError(live.reason)) console.error("hub.apply", errText(live.reason));
 }
 
 export const loadRows = async (env: Env, ids: number[]) =>
@@ -51,17 +51,21 @@ export const loadRows = async (env: Env, ids: number[]) =>
     ? (await env.DB.prepare(`${SELECT_POST} WHERE p.id IN (SELECT value FROM json_each(?))`).bind(JSON.stringify(ids)).all<Row>()).results
     : [];
 
-/** Ochiq e'lonlarni yopadi (rol almashganda, blok yoki hisob o'chirilganda) */
-export async function closeAllOf(env: Env, ownerId: number, reason: string, now = nowSec()): Promise<Row[]> {
+/**
+ * Ochiq e'lonlarni yopadi (rol almashganda, blok yoki hisob o'chirilganda). `also`: sababning o'zi (yangi rol, blok) ham
+ * shu tranzaksiyada yoziladi: e'lon yopilib, sababi yozilmay qolmaydi. Qaytadi: tarqatiladigan qatorlar va `also` natijalari
+ */
+export async function closeWith(env: Env, ownerId: number, reason: string, also: D1PreparedStatement[], now = nowSec()): Promise<{ rows: Row[]; res: D1Result[] }> {
   const key = `all:${reason}:${now}`;
-  // Hammasi bitta tranzaksiyada: e'lon yopilib, tarqatiladigan qatorlarni o'qish yiqilib qolmaydi
-  const [open] = await env.DB.batch<Row>([
+  const [open, , , ...res] = await env.DB.batch([
     env.DB.prepare(`${SELECT_POST} WHERE ${OPEN_OF}`).bind(ownerId),
     env.DB.prepare(`UPDATE bot_messages SET want_rev = want_rev + 1 WHERE post_id IN (SELECT id FROM posts WHERE ${OPEN_OF})`).bind(ownerId),
     env.DB.prepare(`UPDATE posts SET status = 'closed', close_reason = ?, rev = rev + 1, updated_at = ?, last_key = ? WHERE ${OPEN_OF}`).bind(reason, now, key, ownerId),
+    ...also,
   ]);
-  return open.results.map((r) => ({ ...r, status: "closed", rev: r.rev + 1, updated_at: now, last_key: key }));
+  return { rows: (open.results as unknown as Row[]).map((r) => ({ ...r, status: "closed", rev: r.rev + 1, updated_at: now, last_key: key })), res };
 }
+export const closeAllOf = async (env: Env, ownerId: number, reason: string) => (await closeWith(env, ownerId, reason, [])).rows;
 
 // ---------- E'lon berish ----------
 
@@ -96,12 +100,15 @@ export function parseNewPost(b: Record<string, unknown>, now: number): NewPost {
   };
 }
 
-export async function createPost(env: Env, uid: number, p: NewPost, now = nowSec()): Promise<{ row: Row; existing: boolean }> {
-  const key = crypto.randomUUID();
+/** `key` ilovadan keladi: javob yo'qolib, so'rov qaytarilsa, birinchi urinishdagi e'lon yangi deb qaytadi */
+export async function createPost(env: Env, uid: number, p: NewPost, now = nowSec(), key: string = crypto.randomUUID()): Promise<{ row: Row; existing: boolean }> {
   const db = env.DB;
   const open = db.prepare(`${SELECT_POST} WHERE p.owner_id = ? AND p.kind = ? AND p.status <> 'closed'`).bind(uid, p.kind);
   // Yangi e'lon shu kalit bo'yicha topiladi; e'lon yozilmagan bo'lsa, navbatga ham hech narsa tushmaydi
   const mine = "p.owner_id = ?1 AND p.kind = ?3 AND p.status <> 'closed' AND p.last_key = ?2";
+  // Ruxsat so'rov boshida tekshirilgan, lekin shu orada blok qo'yilishi, rol yoki raqam o'zgarishi mumkin
+  const BLOCKED = "EXISTS (SELECT 1 FROM blocks WHERE value = 'tg:' || u.id OR value = 'ph:' || u.phone)";
+  const MAY = (kind: string) => `u.phone IS NOT NULL AND (u.role = 'passenger') = (${kind} = 'pass')`;
   // Hammasi bitta tranzaksiyada: e'lon chiqib, bot xabari qolib ketmaydi
   const res = await db.batch([
     db.prepare(`UPDATE bot_messages SET want_rev = want_rev + 1 WHERE post_id IN (SELECT id FROM posts WHERE ${OPEN_OF} AND expires_at <= ?)`).bind(uid, now),
@@ -115,11 +122,12 @@ export async function createPost(env: Env, uid: number, p: NewPost, now = nowSec
         AND fd.id = f.district_id AND td.id = t.district_id AND fd.enabled = 1 AND td.enabled = 1
         AND (?8 = 0 OR f.district_id <> t.district_id)
         AND (?2 = 'pass' OR ?5 <= (SELECT seats FROM vehicles WHERE user_id = ?1))
+        AND EXISTS (SELECT 1 FROM users u WHERE u.id = ?1 AND ${MAY("?2")} AND NOT ${BLOCKED})
         AND (SELECT count(*) FROM posts WHERE owner_id = ?1 AND created_at > ?9 - 3600) < ${LIMITS.postsPerHour}
       ON CONFLICT DO NOTHING`)
       .bind(uid, p.kind, p.price, p.at, p.seats, p.people, p.note, p.door ? 1 : 0, now, key, p.fromStop, p.toStop),
     open,
-    db.prepare(`SELECT count(*) AS n FROM posts WHERE owner_id = ? AND created_at > ? - 3600`).bind(uid, now),
+    db.prepare(`SELECT (SELECT count(*) FROM posts WHERE owner_id = ?1 AND created_at > ?2 - 3600) AS n, ${BLOCKED} AS blocked, ${MAY("?3")} AS may FROM users u WHERE u.id = ?1`).bind(uid, now, p.kind),
     db.prepare(`SELECT count(*) AS n FROM stops s JOIN districts d ON d.id = s.district_id WHERE s.id IN (?, ?) AND s.hidden = 0 AND d.enabled = 1`).bind(p.fromStop, p.toStop),
     // Bot chatidagi boshqaruv xabari
     db.prepare(`INSERT OR IGNORE INTO bot_messages (post_id, chat_id, want_rev)
@@ -127,11 +135,15 @@ export async function createPost(env: Env, uid: number, p: NewPost, now = nowSec
     db.prepare(`UPDATE users SET last_from = p.from_district, last_to = p.to_district FROM posts p WHERE users.id = ?1 AND ${mine}`).bind(uid, key, p.kind),
   ]);
   const expired = (res[1].results as { id: number }[]).map((r) => r.id);
-  if (expired.length) await publish(env, await loadRows(env, expired));
+  // Yangi e'lon bazada: eskisini tarqatishdagi xato uning javobini buzmasin, qolganini cron tenglaydi
+  if (expired.length) await loadRows(env, expired).then((rows) => publish(env, rows)).catch((e) => console.error("expired", errText(e)));
   const row = res[3].results[0] as unknown as Row | undefined;
   if (!row) {
+    const u = res[4].results[0] as { n: number; blocked: number; may: number } | undefined;
+    if (u?.blocked) throw new ApiError("blocked", 403);
+    if (!u?.may) throw new ApiError("forbidden", 403);
     if ((res[5].results[0] as { n: number }).n < 2) throw new ApiError("stop");
-    if ((res[4].results[0] as { n: number }).n >= LIMITS.postsPerHour) throw new ApiError("rate_post", 429);
+    if (u.n >= LIMITS.postsPerHour) throw new ApiError("rate_post", 429);
     throw new ApiError("bad");
   }
   return { row, existing: row.last_key !== key };
@@ -155,29 +167,44 @@ const OPS: Record<Op, { set: string; where: string }> = {
 };
 export const isOp = (s: unknown): s is Op => typeof s === "string" && Object.hasOwn(OPS, s);
 
-export type OpResult = { result: "ok" | "dup" | "no" | "gone"; row: Row | null };
+export type OpResult = { result: "ok" | "dup" | "no" | "gone" | "rate" | "rate_day"; row: Row | null };
+
+/** Kunlik o'zgarishlar hisobi `users` da: ustunlar va bitta oshirish. `?` lar: kun, kun */
+export const COUNT_DAY = "ops_n = iif(ops_day = ?, ops_n + 1, 1), ops_day = ?";
+export const opsDay = (now: number) => Math.floor(now / DAY);
+// Yopish chegarasiz: e'lon bir marta yopiladi, haydovchi esa har doim yopa olishi kerak
+const CLOSING: readonly Op[] = ["depart", "found", "close"];
 
 /**
  * Bitta amal: bazaning o'zida, bitta tranzaksiyada. O'rin 0 dan past yoki jami o'rindan yuqori bo'lmaydi.
  * `key` amal kaliti: bir xil kalit ikkinchi marta kelsa, hisobga olinmaydi.
  */
 export async function applyOp(env: Env, uid: number, postId: number, op: Op, key: string, now = nowSec()): Promise<OpResult> {
-  const db = env.DB, o = OPS[op];
+  const db = env.DB, o = OPS[op], day = opsDay(now), closing = CLOSING.includes(op);
+  // Sanoq e'lon va foydalanuvchi qatorida turadi: rad etilgan so'rov ham bir necha qatordan ortiq o'qimaydi
+  const BUSY = `ops_at > ?1 - 60 AND ops_n >= ${LIMITS.opsPerMinute}`;
+  const DAY_OVER = `EXISTS (SELECT 1 FROM users WHERE id = ?4 AND ops_day = ?5 AND ops_n >= ${LIMITS.changesPerDay})`;
   const res = await db.batch([
-    db.prepare(`SELECT 1 FROM post_events WHERE post_id = ? AND key = ?`).bind(postId, key),
-    db.prepare(`UPDATE posts SET ${o.set}, rev = rev + 1, updated_at = ?1, last_key = ?2
+    db.prepare(`SELECT EXISTS (SELECT 1 FROM post_events WHERE post_id = ?3 AND key = ?2) AS dup, ${BUSY} AS busy, ${DAY_OVER} AS over
+      FROM posts WHERE id = ?3 AND owner_id = ?4`).bind(now, key, postId, uid, day),
+    db.prepare(`UPDATE posts SET ${o.set}, rev = rev + 1, updated_at = ?1, last_key = ?2,
+        ops_n = iif(ops_at > ?1 - 60, ops_n + 1, 1), ops_at = iif(ops_at > ?1 - 60, ops_at, ?1)
       WHERE id = ?3 AND owner_id = ?4 AND status <> 'closed' AND ${o.where}
         AND NOT EXISTS (SELECT 1 FROM post_events WHERE post_id = ?3 AND key = ?2)
-        AND (SELECT count(*) FROM post_events WHERE post_id = ?3 AND created_at > ?1 - 60) < ${LIMITS.opsPerMinute} RETURNING id`).bind(now, key, postId, uid),
+        AND (${closing ? 1 : 0} OR NOT (${BUSY} OR ${DAY_OVER})) RETURNING id`).bind(now, key, postId, uid, day),
+    // Amal hozir o'tdimi: kalit e'londa bor, post_events da esa hali yo'q
+    db.prepare(`UPDATE users SET ${COUNT_DAY} WHERE id = ? AND EXISTS (SELECT 1 FROM posts p WHERE p.id = ? AND p.owner_id = users.id AND p.last_key = ?
+      AND NOT EXISTS (SELECT 1 FROM post_events WHERE post_id = p.id AND key = p.last_key))`).bind(day, day, uid, postId, key),
     db.prepare(`INSERT OR IGNORE INTO post_events (post_id, key, actor_id, action, created_at)
       SELECT id, ?1, owner_id, ?2, ?3 FROM posts WHERE id = ?4 AND owner_id = ?5 AND last_key = ?1`).bind(key, op, now, postId, uid),
     db.prepare(`UPDATE bot_messages SET want_rev = (SELECT rev FROM posts WHERE id = ?1)
       WHERE post_id = ?1 AND want_rev < (SELECT rev FROM posts WHERE id = ?1)`).bind(postId),
     db.prepare(`${SELECT_POST} WHERE p.id = ? AND p.owner_id = ?`).bind(postId, uid),
   ]);
-  const row = (res[4].results[0] as unknown as Row | undefined) ?? null;
-  if (!row) return { result: "gone", row: null };
+  const row = (res[5].results[0] as unknown as Row | undefined) ?? null, was = res[0].results[0] as { dup: number; busy: number; over: number } | undefined;
+  if (!row || !was) return { result: "gone", row: null };
   if (res[1].results.length) return { result: "ok", row };
-  if (res[0].results.length) return { result: "dup", row };
-  return { result: row.status === "closed" || row.expires_at <= now ? "gone" : "no", row };
+  if (was.dup) return { result: "dup", row };
+  if (row.status === "closed" || row.expires_at <= now) return { result: "gone", row };
+  return { result: closing ? "no" : was.over ? "rate_day" : was.busy ? "rate" : "no", row };
 }

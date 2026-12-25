@@ -129,7 +129,7 @@ describe("Faza 2: e'lonlar", () => {
   it("bitta e'longa daqiqasiga 20 tadan ortiq amal o'tmaydi", async () => {
     await driver(1); const { post } = (await taxi(1)).data;
     for (let i = 0; i < 10; i++) { await op(1, post.id, "take"); await op(1, post.id, "free"); }
-    expect((await op(1, post.id, "take")).data.result).toBe("no");
+    expect(await op(1, post.id, "take")).toMatchObject({ status: 429, data: { e: "rate" } });
     expect((await boot(1)).mine[0].free).toBe(4);
   });
   it("birovning e'loniga tegib bo'lmaydi", async () => {

@@ -196,7 +196,7 @@ Bu fayl avtomatik yaratiladi (`npm run texts`). Matnni o'zgartirish uchun `share
 | role_no_p | Jolawshı bolıp qalıw | Жолаўшы болып қалыў |
 | delete_me | Akkauntti óshiriw | Аккаунтти өшириў |
 | delete_q | Akkaunt óshirilsin be? | Аккаунт өширилсин бе? |
-| delete_d | Atıńız, nomerińiz hám mashina maǵlıwmatı óshiriledi. Ashıq daǵazalarıńız jabıladı. | Атыңыз, номериңиз ҳәм машина мағлыўматы өшириледи. Ашық дағазаларыңыз жабылады. |
+| delete_d | Atıńız, nomerińiz hám mashina maǵlıwmatı óshiriledi. Ashıq daǵazalarıńız jabıladı. Kórilmegen shaǵım bolsa, nomerińiz kóbi menen 30 kún saqlanadı. | Атыңыз, номериңиз ҳәм машина мағлыўматы өшириледи. Ашық дағазаларыңыз жабылады. Көрилмеген шағым болса, номериңиз көби менен 30 күн сақланады. |
 | delete_yes | Awa, óshiriw | Аўа, өшириў |
 | admin | Admin bólimi | Админ бөлими |
 | deleted | Akkaunt óshirildi | Аккаунт өширилди |
@@ -220,6 +220,11 @@ Bu fayl avtomatik yaratiladi (`npm run texts`). Matnni o'zgartirish uchun `share
 | e_rate | Júdá tez-tez ózgerttińiz. Bir minuttan keyin qayta urınıń. | Жүдә тез-тез өзгерттиңиз. Бир минуттан кейин қайта урының. |
 | e_rate_post | Bir saatta 5 daǵazadan artıq beriwge bolmaydı. | Бир саатта 5 дағазадан артық бериўге болмайды. |
 | e_rate_phone | Bir saatta 30 nomerden artıq ashıwǵa bolmaydı. | Бир саатта 30 номерден артық ашыўға болмайды. |
+| e_rate_day | Búgin júdá kóp ózgerttińiz. Saat 05:00 den keyin qayta urınıń. | Бүгин жүдә көп өзгерттиңиз. Саат 05:00 ден кейин қайта урының. |
+| e_rate_report | Bir kúnde 10 shaǵımnan artıq jiberiwge bolmaydı. | Бир күнде 10 шағымнан артық жибериўге болмайды. |
+| e_rate_phone_day | Bir kúnde 100 nomerden artıq ashıwǵa bolmaydı. | Бир күнде 100 номерден артық ашыўға болмайды. |
+| e_rate_phone_new | Birinshi kúni bir saatta 10 nomerden artıq ashıwǵa bolmaydı. | Биринши күни бир саатта 10 номерден артық ашыўға болмайды. |
+| e_phone_old | Nomerińizdi qayta tastıyıqlań: Profil → Telefon nomerin ózgertiw. | Номериңизди қайта тастыйықлаң: Профил → Телефон номерин өзгертиў. |
 | e_past | Bul waqıt ótip ketken. | Бул ўақыт өтип кеткен. |
 | e_same | Eki tárepte bir bándirgi turıptı. | Еки тәрепте бир бәндирги турыпты. |
 | e_plate | Nomer úlgisi: 95 A 123 BC | Номер үлгиси: 95 А 123 БЦ |
@@ -240,6 +245,8 @@ Bu fayl avtomatik yaratiladi (`npm run texts`). Matnni o'zgartirish uchun `share
 | phone_ok | ✅ Nomerińiz qabıl etildi. Qosımshaǵa qaytıń. | ✅ Номериңиз қабыл етилди. Қосымшаға қайтың. |
 | phone_foreign | Bul basqa adamnıń nomeri. Qosımshadaǵı «Nomerdi jiberiw» túymesin basıń. | Бул басқа адамның номери. Қосымшадағы «Номерди жибериў» түймесин басың. |
 | phone_blocked | Bul nomer yamasa akkaunt bloklanǵan. | Бул номер ямаса аккаунт блокланған. |
+| phone_moved | Telefon nomerińiz basqa Telegram akkauntına ótti hám ashıq daǵazańız jabıldı. Dawam etiw ushın qosımshada nomerdi qayta jiberiń. | Телефон номериңиз басқа Телеграм аккаунтына өтти ҳәм ашық дағазаңыз жабылды. Даўам етиў ушын қосымшада номерди қайта жибериң. |
+| plate_same | ⚠️ {p} mashina nomeri eki akkauntta tur: ID {a} hám ID {b}. | ⚠️ {p} машина номери еки аккаунтта тур: ЫД {a} ҳәм ЫД {b}. |
 | now | Házir, tolsa ketemen | Ҳәзир, толса кетемен |
 | now_p | Házir | Ҳәзир |
 | today | Búgin | Бүгин |
@@ -267,6 +274,7 @@ Bu fayl avtomatik yaratiladi (`npm run texts`). Matnni o'zgartirish uchun `share
 | a_full | Toldı | Толды |
 | a_dup | Qabıl etilgen | Қабыл етилген |
 | a_no | Orın sanı ózgermedi | Орын саны өзгермеди |
+| a_rate | Júdá kóp ózgerttińiz. Keyinirek qayta urınıń. | Жүдә көп өзгерттиңиз. Кейинирек қайта урының. |
 | a_gone | Daǵaza jabılǵan | Дағаза жабылған |
 | a_ext | {t} ǵa shekem uzaytıldı | {t} ға шекем узайтылды |
 | a_closed | Daǵaza jabıldı | Дағаза жабылды |
@@ -336,3 +344,5 @@ Bu fayl avtomatik yaratiladi (`npm run texts`). Matnni o'zgartirish uchun `share
 | a_l_district_on | Rayon qosıldı | Район қосылды |
 | a_l_district_off | Rayon jasırıldı | Район жасырылды |
 | a_l_settings | Sazlaw ózgerdi | Сазлаў өзгерди |
+| a_l_search | Paydalanıwshı izlendi | Пайдаланыўшы изленди |
+| a_blocks | Bloklanǵanlar | Блокланғанлар |

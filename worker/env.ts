@@ -10,11 +10,14 @@ export interface Env {
   ENVIRONMENT: string;
   BOT_USERNAME: string;
   APP_URL: string;
-  ADMIN_IDS: string;
   DO_HINT: DurableObjectLocationHint;
   // Maxfiy: wrangler secret put
   BOT_TOKEN: string;
   WEBHOOK_SECRET: string;
+  /** Admin Telegram ID lari, vergul bilan. Kiritilmagan bo'lsa, admin yo'q */
+  ADMIN_IDS?: string;
+  /** /bot/setup kaliti. Kiritilmagan bo'lsa, WEBHOOK_SECRET ishlaydi */
+  SETUP_KEY?: string;
   CF_ACCOUNT_ID?: string;
   CF_API_TOKEN?: string;
   /** Faqat testlar uchun: soxta Telegram serveri */
@@ -28,15 +31,20 @@ declare global {
 
 export const hub = (env: Env) => env.HUB.get(env.HUB.idFromName("main"), { locationHint: env.DO_HINT });
 export const sender = (env: Env) => env.SENDER.get(env.SENDER.idFromName("main"), { locationHint: env.DO_HINT });
-export const adminIds = (env: Env) => env.ADMIN_IDS.split(/[\s,]+/).map(Number).filter((n) => Number.isSafeInteger(n) && n > 0);
+export const adminIds = (env: Env) => (env.ADMIN_IDS ?? "").split(/[\s,]+/).map(Number).filter((n) => Number.isSafeInteger(n) && n > 0);
 export const nowSec = () => Math.floor(Date.now() / 1000);
 
-/** Bepul tarifning kunlik limiti tugaganini bildiruvchi xatolar */
-export const isLimitError = (e: unknown) =>
-  /exceeded.{0,60}(daily|free|limit|quota)|(daily|free).{0,60}(limit|quota).{0,40}exceed/i.test(e instanceof Error ? e.message : String(e));
+/** Bepul tarifning kunlik limiti tugaganini bildiruvchi xatolar. Protsessor yoki xotira chegarasi vaqtinchalik: qayta urinsa o'tadi */
+export const isLimitError = (e: unknown) => {
+  const s = e instanceof Error ? e.message : String(e);
+  return /exceeded.{0,60}(daily|free|limit|quota)|(daily|free).{0,60}(limit|quota).{0,40}exceed/i.test(s) && !/was reset|CPU time|memory limit/i.test(s);
+};
+
+/** Log uchun faqat matn: xato obyektining qo'shimcha maydonlarida bot tokeni va xabar egasining ma'lumoti bo'lishi mumkin */
+export const errText = (e: unknown) => (e instanceof Error ? e.stack ?? e.message : String(e)).replace(/\d{6,}:[\w-]{30,}/g, "<token>");
 
 export class ApiError extends Error {
-  constructor(public code: string, public status: 400 | 401 | 403 | 404 | 409 | 429 = 400) { super(code); }
+  constructor(public code: string, public status: 400 | 401 | 403 | 404 | 409 | 413 | 429 = 400) { super(code); }
 }
 
 export const body = async (req: { json: () => Promise<unknown> }): Promise<Record<string, unknown>> => {

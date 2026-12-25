@@ -77,7 +77,7 @@ export const APP = {
   car_edit: "Mashinanı ózgertiw", car_none: "Mashinańızdı qosıń", car_none_d: "Daǵaza beriw ushın mashina maǵlıwmatı kerek.", car_add: "Mashina qosıw",
   role_q: "Roldi almastırasız ba?", role_to_p: "Jolawshı bolsańız, ashıq daǵazańız jabıladı.", role_to_d: "Aydawshı bolsańız, ashıq daǵazańız jabıladı.",
   role_yes: "Awa, almastırıw", role_no_d: "Aydawshı bolıp qalıw", role_no_p: "Jolawshı bolıp qalıw",
-  delete_me: "Akkauntti óshiriw", delete_q: "Akkaunt óshirilsin be?", delete_d: "Atıńız, nomerińiz hám mashina maǵlıwmatı óshiriledi. Ashıq daǵazalarıńız jabıladı.", delete_yes: "Awa, óshiriw",
+  delete_me: "Akkauntti óshiriw", delete_q: "Akkaunt óshirilsin be?", delete_d: "Atıńız, nomerińiz hám mashina maǵlıwmatı óshiriledi. Ashıq daǵazalarıńız jabıladı. Kórilmegen shaǵım bolsa, nomerińiz kóbi menen 30 kún saqlanadı.", delete_yes: "Awa, óshiriw",
   admin: "Admin bólimi", deleted: "Akkaunt óshirildi",
   // Holatlar va xatolar
   blocked_t: "Akkaunt bloklanǵan", blocked_d: "Bul qátelik dep oylasańız, adminge jazıń.",
@@ -87,6 +87,9 @@ export const APP = {
   e_auth: "Sessiya eskirgen. Qosımshanı Telegramnan qayta ashıń.", e_net: "Baylanıs joq. Qayta urınıń.", e_limit: "Xızmet 05:00 de tiklenedi.",
   e_bad: "Maǵlıwmat tolıq emes.", e_server: "Qátelik shıqtı. Qayta urınıń.", e_gone: "Bul daǵaza jabılǵan.",
   e_seats: "Orın sanı ózgermedi.", e_rate: "Júdá tez-tez ózgerttińiz. Bir minuttan keyin qayta urınıń.", e_rate_post: "Bir saatta 5 daǵazadan artıq beriwge bolmaydı.", e_rate_phone: "Bir saatta 30 nomerden artıq ashıwǵa bolmaydı.",
+  e_rate_day: "Búgin júdá kóp ózgerttińiz. Saat 05:00 den keyin qayta urınıń.", e_rate_report: "Bir kúnde 10 shaǵımnan artıq jiberiwge bolmaydı.",
+  e_rate_phone_day: "Bir kúnde 100 nomerden artıq ashıwǵa bolmaydı.", e_rate_phone_new: "Birinshi kúni bir saatta 10 nomerden artıq ashıwǵa bolmaydı.",
+  e_phone_old: "Nomerińizdi qayta tastıyıqlań: Profil → Telefon nomerin ózgertiw.",
   e_past: "Bul waqıt ótip ketken.", e_same: "Eki tárepte bir bándirgi turıptı.", e_plate: "Nomer úlgisi: 95 A 123 BC",
   e_stop: "Bul bándirgi házir islemeydi.", e_open: "Sizde usınday ashıq daǵaza bar.", e_blocked: "Akkaunt bloklanǵan.",
   e_forbidden: "Ruqsat joq.", e_reported: "Siz shaǵım jibergensiz.", e_price: "Bahanı durıs jazıń.",
@@ -98,6 +101,8 @@ export const BOT = {
   phone_ok: "✅ Nomerińiz qabıl etildi. Qosımshaǵa qaytıń.",
   phone_foreign: "Bul basqa adamnıń nomeri. Qosımshadaǵı «Nomerdi jiberiw» túymesin basıń.",
   phone_blocked: "Bul nomer yamasa akkaunt bloklanǵan.",
+  phone_moved: "Telefon nomerińiz basqa Telegram akkauntına ótti hám ashıq daǵazańız jabıldı. Dawam etiw ushın qosımshada nomerdi qayta jiberiń.",
+  plate_same: "⚠️ {p} mashina nomeri eki akkauntta tur: ID {a} hám ID {b}.",
   now: "Házir, tolsa ketemen", now_p: "Házir", today: "Búgin", tomorrow: "Erteń", deal: "Kelisiledi", sum: "{n} swm",
   left_n: "{n} orın qaldı", full: "TOLDI", closed: "Jabıldı", people: "{n} adam",
   b_take: "+1 otırdı", b_free: "−1 tústi", b_depart: "Kettim", b_close: "Jabıw", b_extend: "Uzaytıw", b_full: "Toldı",
@@ -105,7 +110,7 @@ export const BOT = {
   until: "{t} da jabıladı",
   ask_d: "⏳ Ele orın bar ma?\nDaǵazańız {t} da jabıladı.", ask_p: "⏳ Taksi ele kerek pe?\nDaǵazańız {t} da jabıladı.",
   expired: "Daǵaza waqtı tawsıldı hám jabıldı.",
-  a_free: "Bos orın: {n}", a_full: "Toldı", a_dup: "Qabıl etilgen", a_no: "Orın sanı ózgermedi", a_gone: "Daǵaza jabılǵan",
+  a_free: "Bos orın: {n}", a_full: "Toldı", a_dup: "Qabıl etilgen", a_no: "Orın sanı ózgermedi", a_rate: "Júdá kóp ózgerttińiz. Keyinirek qayta urınıń.", a_gone: "Daǵaza jabılǵan",
   a_ext: "{t} ǵa shekem uzaytıldı", a_closed: "Daǵaza jabıldı",
 } as const;
 
@@ -128,7 +133,8 @@ export const ADMIN = {
   a_l_block: "Paydalanıwshı bloklandı", a_l_unblock: "Paydalanıwshı bloktan shıǵarıldı", a_l_report: "Shaǵım kórildi",
   a_l_stop_new: "Bándirgi qosıldı", a_l_stop_edit: "Bándirgi dúzetildi", a_l_stop_on: "Bándirgi kórsetildi", a_l_stop_off: "Bándirgi jasırıldı",
   a_l_district_edit: "Rayon dúzetildi", a_l_district_on: "Rayon qosıldı", a_l_district_off: "Rayon jasırıldı",
-  a_l_settings: "Sazlaw ózgerdi",
+  a_l_settings: "Sazlaw ózgerdi", a_l_search: "Paydalanıwshı izlendi",
+  a_blocks: "Bloklanǵanlar",
 } as const;
 
 export type AppKey = keyof typeof APP;

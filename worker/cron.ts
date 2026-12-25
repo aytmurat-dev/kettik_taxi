@@ -1,5 +1,6 @@
 import { hub, nowSec, sender, type Env } from "./env";
 import { LISTED, loadRows, publish } from "./posts";
+import { ACCUSED } from "./users";
 import { checkUsage } from "./usage";
 
 const WARN = "(SELECT CAST(value AS INTEGER) * 60 FROM settings WHERE key = 'warn')";
@@ -29,16 +30,24 @@ export async function tick(env: Env, now = nowSec()) {
 
 /** Eski ma'lumotlarni oz-ozdan tozalash (yozish limitini birdan yemaslik uchun) */
 export async function cleanup(env: Env, now = nowSec()) {
-  const db = env.DB;
+  const db = env.DB, days = (n: number) => now - n * 86400;
+  // Butun jadvalni o'qiydiganlari kuniga bir marta, limit yangilanishidan oldin (Toshkent vaqti 04:35)
+  const daily = new Date(now * 1000).getUTCHours() === 23 ? [
+    db.prepare("DELETE FROM phone_views WHERE created_at < ?").bind(days(1)),
+    db.prepare("DELETE FROM admin_log WHERE created_at < ?").bind(days(365)),
+    // Raqam yangi egasiga o'tgan bo'lishi mumkin, Telegram ID esa muddatsiz bloklanadi
+    db.prepare("DELETE FROM blocks WHERE value >= 'ph:' AND value < 'ph;' AND created_at < ?").bind(days(180)),
+    // Ochib ko'rib, raqam bermay ketganlar
+    db.prepare("DELETE FROM users WHERE id IN (SELECT id FROM users WHERE phone IS NULL AND deleted_at IS NULL AND created_at < ? AND NOT EXISTS (SELECT 1 FROM posts WHERE owner_id = users.id) LIMIT 100)").bind(days(90)),
+  ] : [];
   await db.batch([
+    ...daily,
     // Eng eski qatorlar id bo'yicha boshida turadi: jadval to'liq o'qilmaydi
-    db.prepare("DELETE FROM posts WHERE id IN (SELECT id FROM (SELECT id, status, created_at FROM posts ORDER BY id LIMIT 200) WHERE status = 'closed' AND created_at < ?)").bind(now - 90 * 86400),
-    db.prepare("DELETE FROM outbox WHERE id IN (SELECT id FROM (SELECT id, created_at FROM outbox ORDER BY id LIMIT 500) WHERE created_at < ?)").bind(now - 2 * 86400),
-    db.prepare("DELETE FROM phone_views WHERE created_at < ?").bind(now - 86400),
-    // O'chirilgan hisob bir kundan keyin e'lonlari bilan butunlay yo'qoladi
-    db.prepare("DELETE FROM users WHERE id IN (SELECT id FROM users WHERE deleted_at < ? LIMIT 20)").bind(now - 86400),
-    db.prepare("DELETE FROM counters WHERE day < date(?, 'unixepoch')").bind(now - 90 * 86400),
-    db.prepare("DELETE FROM admin_log WHERE created_at < ?").bind(now - 365 * 86400),
+    db.prepare("DELETE FROM posts WHERE id IN (SELECT id FROM (SELECT id, status, created_at FROM posts ORDER BY id LIMIT 200) WHERE status = 'closed' AND created_at < ?)").bind(days(90)),
+    db.prepare("DELETE FROM outbox WHERE id IN (SELECT id FROM (SELECT id, created_at FROM outbox ORDER BY id LIMIT 500) WHERE created_at < ?)").bind(days(2)),
+    // O'chirilgan hisob bir kundan keyin e'lonlari bilan butunlay yo'qoladi; ko'rilmagan shikoyati bo'lsa, ko'pi bilan 30 kundan keyin
+    db.prepare(`DELETE FROM users WHERE id IN (SELECT id FROM users WHERE deleted_at < ?1 AND (deleted_at < ?2 OR NOT ${ACCUSED}) LIMIT 20)`).bind(days(1), days(30)),
+    db.prepare("DELETE FROM counters WHERE day < date(?, 'unixepoch')").bind(days(90)),
   ]);
 }
 

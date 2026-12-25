@@ -54,13 +54,14 @@ export function makeBot(env: Env, wait: (p: Promise<unknown>) => void) {
     const text = result === "gone" || !row ? bt(a, "a_gone")
       : result === "dup" ? bt(a, "a_dup")
       : result === "no" ? bt(a, "a_no")
+      : result === "rate" || result === "rate_day" ? bt(a, "a_rate")
       : op === "extend" ? bt(a, "a_ext", { t: timeOf(row.expires_at) })
       : row.status === "closed" ? bt(a, "a_closed")
       : row.status === "full" ? bt(a, "a_full") : bt(a, "a_free", { n: row.seats_free });
     await ctx.answerCallbackQuery({ text }).catch(() => {}); // eskirgan so'rov xato emas
     const isAsk = op === "extend" || mark?.startsWith("x") || ctx.callbackQuery.message?.text?.startsWith("⏳");
     // Javob berilgan "Hali joy bormi?" so'rovining tugmalari olib tashlanadi
-    if (isAsk && result !== "no") await ctx.editMessageReplyMarkup().catch(() => {});
+    if (isAsk && !["no", "rate", "rate_day"].includes(result)) await ctx.editMessageReplyMarkup().catch(() => {});
   });
   return bot;
 }

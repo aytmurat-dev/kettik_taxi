@@ -2,7 +2,11 @@
 export const LIMITS = {
   postsPerHour: 5,
   phonesPerHour: 30,
+  phonesPerDay: 100,
+  phonesNewDriver: 10, // yo'lovchi raqamlari, mashina kiritilgan birinchi sutkada soatiga
   opsPerMinute: 20, // bitta e'longa: yozish limitini tugatib bo'lmasin
+  changesPerDay: 500, // bitta odamga: e'londagi amallar va profil o'zgarishlari birga
+  reportsPerDay: 10,
   botPerDay: 5000,
   list: 300, // bitta obunaga yuboriladigan e'lonlar
   noteLen: 140,
@@ -11,6 +15,9 @@ export const LIMITS = {
   priceMin: 1000,
   priceMax: 10_000_000,
   initDataAge: 86400,
+  adminAge: 2 * 3600, // admin bo'limi uchun qisqaroq
+  phoneAge: 90 * 86400, // raqam shundan keyin qayta tasdiqlanadi
+  bodyBytes: 16 * 1024,
 } as const;
 
 export const CAR_TYPES = ["sedan", "minivan", "bus"] as const;
@@ -79,5 +86,5 @@ export function showPhone(p: string): string {
 /** 20000 → "20 000" */
 export const showSum = (n: number) => String(n).replace(/\B(?=(\d{3})+$)/g, " ");
 export const clean = (s: unknown, max: number) =>
-  typeof s === "string" ? s.replace(/[\u0000-\u001f\u202a-\u202e\u2066-\u2069]+/g, " ").replace(/\s+/g, " ").trim().slice(0, max) : "";
+  typeof s === "string" ? s.replace(/[\u0000-\u001f\u202a-\u202e\u2066-\u2069]+/g, " ").replace(/\s+/g, " ").trim().slice(0, max).replace(/[\ud800-\udbff]$/, "").trim() : ""; // emoji o'rtasidan kesilmasin
 export const int = (v: unknown): number | null => (typeof v === "number" && Number.isSafeInteger(v) ? v : null);
