@@ -143,8 +143,11 @@ export type AdminKey = keyof typeof ADMIN;
 
 type Vars = Record<string, string | number>;
 const fill = (s: string, v?: Vars) => (v ? s.replace(/\{(\w+)\}/g, (_, k) => String(v[k] ?? "")) : s);
+// Har matn bir marta o'giriladi. `raw` faqat shu fayldagi matnlar, shuning uchun ro'yxat o'sib ketmaydi
+const cyr = new Map<string, string>();
+const cyrOf = (raw: string) => { let s = cyr.get(raw); if (s === undefined) cyr.set(raw, s = toCyr(raw)); return s; };
 // O'zgaruvchilar alifbo o'girilgandan keyin qo'yiladi: ism va mashina markasi o'zgarmaydi.
-export const tr = (raw: string, a: Alphabet | null, v?: Vars) => fill(a === "cyr" ? toCyr(raw) : raw, v);
+export const tr = (raw: string, a: Alphabet | null, v?: Vars) => fill(a === "cyr" ? cyrOf(raw) : raw, v);
 export const bt = (a: Alphabet | null, k: BotKey, v?: Vars) => tr(BOT[k], a, v);
 
 export const placeName = (p: { lat: string; cyr: string } | undefined, a: Alphabet | null) => (p ? (a === "cyr" ? p.cyr : p.lat) : "?");

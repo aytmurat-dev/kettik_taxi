@@ -3,6 +3,7 @@ import { applyD1Migrations, reset } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { LIMITS, clean } from "../shared/rules";
+import { tr } from "../shared/texts";
 import { verifyInitData } from "../worker/auth";
 import { cleanup } from "../worker/cron";
 import { adminIds, errText, isLimitError, nowSec } from "../worker/env";
@@ -311,6 +312,13 @@ describe("admin bo'limi", () => {
     expect([await n("stops"), await n("admin_log")]).toEqual([Number(was[0]) + 1, Number(was[1]) + 1]);
     expect((await api(ADMIN, "GET", "/admin/log")).data[0]).toMatchObject({ action: "stop_new", detail: "Nókis, Aeroport" });
     expect((await api(ADMIN, "POST", "/admin/stops", { district: 99, lat: "x", cyr: "x" })).status).toBe(400);
+  });
+});
+
+describe("kirill matn", () => {
+  it("takror so'ralganda ham o'zgaruvchilar har safar yangidan qo'yiladi", () => {
+    expect([1, 2].map((n) => tr("Bos orın: {n}", "cyr", { n }))).toEqual(["Бос орын: 1", "Бос орын: 2"]);
+    expect(tr("Bos orın: {n}", "lat", { n: 3 })).toBe("Bos orın: 3");
   });
 });
 
