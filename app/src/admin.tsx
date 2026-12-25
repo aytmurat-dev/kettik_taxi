@@ -1,7 +1,9 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { LIMITS, normPlate, showPhone } from "../../shared/rules";
-import { ADMIN, tr, type AdminKey, type AppKey } from "../../shared/texts";
+import { tr, type AdminKey, type AppKey } from "../../shared/texts";
+// Shu fayldan alohida nusxa: admin matnlari hammaga emas, faqat admin bo'lagiga tushadi
+import { ADMIN } from "../../shared/texts?admin";
 import { DAY, dateOf, timeOf } from "../../shared/time";
 import { toCyr } from "../../shared/translit";
 import type { MyPost } from "../../shared/types";
