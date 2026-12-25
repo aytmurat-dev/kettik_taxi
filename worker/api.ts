@@ -164,10 +164,11 @@ api.post("/posts/:id/op", async (c) => {
 /** Telefon raqami faqat shu yerda, ruxsat va soatlik cheklov tekshirilgach beriladi */
 api.post("/posts/:id/phone", async (c) => {
   const u = c.get("user"), id = postId(c.req.param("id")), now = nowSec(), db = c.env.DB;
-  const p = await db.prepare(`SELECT p.kind, p.hide_phone, p.owner_id, u.phone FROM posts p JOIN users u ON u.id = p.owner_id
-    WHERE p.id = ? AND ${LISTED} AND p.expires_at > ?`).bind(id, now).first<{ kind: string; hide_phone: number; owner_id: number; phone: string | null }>();
+  const p = await db.prepare(`SELECT p.kind, p.owner_id, u.phone FROM posts p JOIN users u ON u.id = p.owner_id
+    WHERE p.id = ? AND ${LISTED} AND p.expires_at > ?`).bind(id, now).first<{ kind: string; owner_id: number; phone: string | null }>();
   if (!p?.phone) throw new ApiError("gone", 404);
-  if (p.kind === "pass" && (u.role !== "driver" || p.hide_phone) && p.owner_id !== u.id) throw new ApiError("forbidden", 403);
+  // Yo'lovchi raqamini boshqa yo'lovchi ko'rmaydi, haydovchi esa har doim ko'radi
+  if (p.kind === "pass" && u.role !== "driver" && p.owner_id !== u.id) throw new ApiError("forbidden", 403);
   const r = await db.prepare(`INSERT INTO phone_views (user_id, post_id, created_at) SELECT ?1, ?2, ?3
     WHERE (SELECT count(*) FROM phone_views WHERE user_id = ?1 AND created_at > ?3 - 3600 AND post_id <> ?2) < ${LIMITS.phonesPerHour}
     ON CONFLICT (user_id, post_id) DO UPDATE SET created_at = excluded.created_at`).bind(u.id, id, now).run();

@@ -38,7 +38,7 @@ function Active({ p }: { p: MyPost }) {
         <li key={x.id} class="flex items-center gap-3 border-t border-line py-[9px] first:border-0">
           <span role="img" aria-label={t("people_n", { n: x.people })} class="flex shrink-0 items-center gap-1.5"><span class="grid size-8 place-items-center rounded-md bg-taken text-white"><Person class="size-[19px]" /></span><span class="min-w-3.5 text-[21px] font-black leading-none">{x.people}</span></span>
           <span class="min-w-0 flex-1"><span class="block text-[17px] font-bold leading-[1.2] wrap-break-word">{x.name}</span><span class="block text-sm text-dim wrap-break-word">{timeOf(x.at ?? x.upd)} · {wayStops(x)}{x.note && ` · ${x.note}`}</span></span>
-          {!x.hide && <CallBtn p={x} class="h-12 w-[52px] rounded-[13px]" />}
+          <CallBtn p={x} class="h-12 w-[52px] rounded-[13px]" />
         </li>
       ))}</ul> : <p class="pt-1.5 pb-3">{t("empty_pass")}</p>}
     </section>}

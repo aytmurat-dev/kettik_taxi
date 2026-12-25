@@ -10,7 +10,7 @@ export interface Ends { fd: number | null; fs: number | null; td: number | null;
 export interface Filter extends Ends { n: number }
 /** Haydovchi avval bergan yo'llar: formada bir bosishda tanlanadi. Faqat shu telefonda saqlanadi. */
 export interface Way { fs: number; ts: number; door: boolean; price: number | null }
-export type Prefill = { kind?: "now" | "sched"; fs?: number; ts?: number; price?: number | null; people?: number; note?: string; hide?: boolean; door?: boolean };
+export type Prefill = { kind?: "now" | "sched"; fs?: number; ts?: number; price?: number | null; people?: number; note?: string; door?: boolean };
 export type View = { name: "list" } | { name: "mine" } | { name: "me" } | { name: "admin" } | { name: "car"; next?: View } | { name: "bye"; p: MyPost } | { name: "form"; pre: Prefill };
 type Phase = "load" | "ready" | "outside" | "offline" | "blocked" | "limit" | "auth";
 
@@ -261,7 +261,7 @@ export async function doOp(p: MyPost, op: Op): Promise<boolean> {
 }
 
 export const prefill = (p: Post, how: "repeat" | "return"): Prefill => ({
-  fs: how === "return" ? p.ts : p.fs, ts: how === "return" ? p.fs : p.ts, door: p.door, price: p.price, people: p.people || undefined, note: p.note, hide: p.hide,
+  fs: how === "return" ? p.ts : p.fs, ts: how === "return" ? p.fs : p.ts, door: p.door, price: p.price, people: p.people || undefined, note: p.note,
 });
 
 /** Bot xabaridagi yoki guruhdagi tugma orqali ochilgan bo'lsa */

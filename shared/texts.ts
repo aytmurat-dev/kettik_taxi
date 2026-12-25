@@ -48,7 +48,7 @@ export const APP = {
   empty_pass: "Házirshe jolawshı joq", empty_pass_d: "Daǵaza beriń: jolawshılar sizdi dizimde kóredi.",
   all_taxi: "Barlıq taksilerdi kóriw", all_pass: "Barlıq jolawshılardı kóriw",
   need_taxi: "Maǵan taksi kerek", give_ad: "Daǵaza beriw",
-  call: "Qońıraw etiw", copy: "Nusqa alıw", copied: "Nusqa alındı", hidden_phone: "Nomeri jasırılǵan",
+  call: "Qońıraw etiw", copy: "Nusqa alıw", copied: "Nusqa alındı",
   only_driver: "Jolawshı nomerin tek aydawshılar kóredi.", need_car: "Aldın mashinańızdı qosıń",
   gone: "Bul daǵaza jabılǵan", gone_taxi: "Taksi tolǵan yamasa ketip qalǵan. Dizimnen basqa taksini tańlań.", gone_pass: "Jolawshı taksi tapqan yamasa daǵazasın japqan. Dizimnen basqasın tańlań.",
   see_taxi: "Taksilerdi kóriw", see_pass: "Jolawshılardı kóriw", mine_badge: "Sizdiki",
@@ -59,7 +59,7 @@ export const APP = {
   new_taxi: "Taksi daǵazası", new_pass: "Taksi kerek", my_ways: "Meniń jollarım", when: "Qashan", day: "Kún", hour: "Saat", minute: "Minut",
   price: "Baha", price_ph: "Mısalı: 20 000", price_need: "Bahanı jazıń yamasa «Kelisiledi»ni belgileń.",
   cars_n: "Bir taksige 4 adam sıyadı. Keminde {n} taksi kerek boladı.",
-  note: "Túsindirme", note_ph: "Mısalı: júgim bar", hide: "Nomerimdi jasırıw", hide_d: "Aydawshı daǵazanı kóredi, biraq qońıraw ete almaydı.", phone_seen: "Nomerińizdi aydawshılar kóredi hám sizge qońıraw etedi.",
+  note: "Túsindirme", note_ph: "Mısalı: júgim bar", phone_seen: "Nomerińizdi aydawshılar kóredi hám sizge qońıraw etedi.",
   publish: "Daǵazanı shıǵarıw", sending: "Jiberilmekte", published: "Daǵazańız dizimge shıqtı",
   // Mening e'lonim
   mine_t: "Meniń daǵazam", mine_none: "Bir minutta daǵaza beriń", new_ad: "Jańa daǵaza beriw",

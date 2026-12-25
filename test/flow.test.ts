@@ -166,12 +166,11 @@ describe("Faza 2: e'lonlar", () => {
 });
 
 describe("Faza 3: telefon raqami", () => {
-  it("yo'lovchi raqami faqat haydovchiga, yashirilgani hech kimga", async () => {
+  it("yo'lovchi raqami boshqa yo'lovchiga ko'rinmaydi, haydovchiga har doim ko'rinadi", async () => {
     await driver(1); await passenger(2); await passenger(3);
-    const p = (await need(2)).data.post, h = (await need(3, { hide: true })).data.post, t = (await taxi(1)).data.post;
+    const p = (await need(2)).data.post, t = (await taxi(1)).data.post;
     expect((await api(1, "POST", `/posts/${p.id}/phone`)).data.phone).toBe(phoneOf(2));
     expect((await api(3, "POST", `/posts/${p.id}/phone`)).status).toBe(403);
-    expect((await api(1, "POST", `/posts/${h.id}/phone`)).status).toBe(403);
     expect((await api(2, "POST", `/posts/${t.id}/phone`)).data.phone).toBe(phoneOf(1));
   });
   it("soatiga 30 ta", async () => {

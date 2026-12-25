@@ -13,7 +13,7 @@ export interface Post {
   fd: number; fs: number; td: number; ts: number;
   price: number | null; at: number | null;
   free: number; total: number; people: number;
-  note: string; hide: boolean; door: boolean;
+  note: string; door: boolean;
   exp: number; upd: number; rev: number;
   car: Car | null;
 }

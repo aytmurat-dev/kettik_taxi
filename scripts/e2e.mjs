@@ -104,11 +104,10 @@ try {
   log("yo'lovchi e'loni, kirill, haydovchida ko'rinishi");
   await nav(p, "Profil"); await p.page.getByRole("button", { name: /^Álipbe/ }).click(); await p.page.getByRole("button", { name: /^Әлипбе/ }).waitFor(); await p.shot("18-profil-kirill"); await nav(p, "Дағазам"); await p.btn("Маған такси керек").click();
   await pickPlace(p, "Қай жерден", "Нөкис", "Автовокзал", "Тайын"); await pickPlace(p, "Қай жерге", "Кегейли", "Кегейли базары", "Тайын");
-  await radio(p.page, "Режелестирилген").click(); await p.page.getByLabel("Саат").selectOption("06"); await p.page.getByLabel("Минут").selectOption("45"); await p.page.getByRole("button", { name: /\+1$/ }).click(); await p.page.getByPlaceholder("Мысалы: жүгим бар").fill("Eki sumka bar");
-  await p.page.getByRole("checkbox", { name: "Номеримди жасырыў" }).click(); await p.page.getByText("бирақ қоңыраў ете алмайды").waitFor(); await p.shot("19-yolovchi-formasi");
+  await radio(p.page, "Режелестирилген").click(); await p.page.getByLabel("Саат").selectOption("06"); await p.page.getByLabel("Минут").selectOption("45"); await p.page.getByRole("button", { name: /\+1$/ }).click(); await p.page.getByPlaceholder("Мысалы: жүгим бар").fill("Eki sumka bar"); await p.shot("19-yolovchi-formasi");
   await p.btn("Дағазаны шығарыў").click(); await p.btn("Такси таптым").waitFor(); await sleep(400); await p.shot("20-yolovchi-eloni");
   await p.page.getByRole("button", { name: /^\+1/ }).click(); await p.page.locator("text=/^3$/").first().waitFor();
-  await nav(d, "Jolawshılar"); await radio(d.page, "Rejelestirilgen (1)").click(); await d.page.getByText("Erteń 06:45").waitFor({ timeout: 3000 }); await d.page.getByRole("img", { name: "3 adam" }).waitFor(); await d.page.getByText("Nomeri jasırılǵan").waitFor(); assert.equal(await d.page.getByRole("button", { name: /^Qońıraw etiw/ }).count(), 0); await d.shot("21-yolovchilar");
+  await nav(d, "Jolawshılar"); await radio(d.page, "Rejelestirilgen (1)").click(); await d.page.getByText("Erteń 06:45").waitFor({ timeout: 3000 }); await d.page.getByRole("img", { name: "3 adam" }).waitFor(); await d.page.getByRole("button", { name: /^Qońıraw etiw/ }).waitFor(); await d.shot("21-yolovchilar");
 
   log("manzildan manzilga: faqat shu filtrda ko'rinadi");
   await nav(p, "Дағазам"); await p.btn("Дағазаны жабыў").click(); await sleep(300); await p.shot("22-yopish"); await p.btn("Аўа, жабыў").click(); await p.btn("Маған такси керек").waitFor();

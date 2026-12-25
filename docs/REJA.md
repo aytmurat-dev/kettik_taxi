@@ -25,7 +25,7 @@ Loyiha notijorat: hamma uchun bepul, maqsadi odamlarga qulaylik. Ilova faqat Tel
 | O’rin hisobi | +1 = odam o’tirdi, bo’sh joy bittaga kamayadi. −1 = odam tushib qoldi, joy bittaga ko’payadi. |
 | Muddat | To’lmagan e’lonni egasi o’zi yopadi, yopmasa 1,5 soatda avtomatik yopiladi. Aniq soatli e’londa hisob jo’nash vaqtidan boshlanadi. |
 | Uzaytirish | Yopilishiga 15 daqiqa qolganda bot so’raydi. “Uzaytirish” yana 1,5 soat beradi. |
-| Yo’lovchi raqami | Faqat haydovchi bo’lib ro’yxatdan o’tganlarga ko’rinadi. Yo’lovchi uni butunlay yashirishi mumkin. |
+| Yo’lovchi raqami | Faqat haydovchi bo’lib ro’yxatdan o’tganlarga ko’rinadi. Boshqa yo’lovchilarga ko’rinmaydi. |
 | Til | Qoraqalpoq tili, Latin va Kirill grafikasida. |
 
 ## E’lon hayoti
@@ -225,7 +225,7 @@ D1 bepul tarifda [kuniga 5 million qator o’qish va 100 000 qator yozish](https
 ### Stage 2.3. Yo’lovchi e’loni
 
 - [x] Qayerdan, qayerga, vaqt, necha kishi, qisqa izoh
-- [x] “Raqamimni yashirish” belgisi: haydovchi ko’radi, lekin qo’ng’iroq qila olmaydi
+- [x] Yo’lovchi raqami boshqa yo’lovchilarga ko’rinmaydi, haydovchiga har doim ko’rinadi
 - [x] “Taksi topdim” tugmasi e’lonni yopadi
 
 **Tugadi, agar:** ikki telefondan bir vaqtda +1 bosilganda son to’g’ri chiqsa, o’rin 0 dan pastga tushmasa va chat bilan ilova bir xil sonni ko’rsatsa.
@@ -398,7 +398,7 @@ D1 bepul tarifda [kuniga 5 million qator o’qish va 100 000 qator yozish](https
 | Haydovchi o’rin sonini yangilamaydi | Tugmalar bot chatida, 15 daqiqa qolganda so’rov, 1,5 soatda o’zi yopiladi |
 | Boshida ro’yxat bo’sh | Bitta yo’nalish, avval haydovchilar, guruhlarga post |
 | Soxta haydovchi (tasdiq yo’q) | Telegram tasdiqlagan raqam, shikoyat, blok |
-| Yo’lovchi raqami begonaga tushadi | Raqam faqat haydovchiga, so’ralganda va cheklov bilan; yashirish imkoni |
+| Yo’lovchi raqami begonaga tushadi | Raqam faqat haydovchiga, so’ralganda va cheklov bilan |
 | Guruh admini botni chiqarib yuboradi | Oldindan kelishuv; ilova guruhsiz ham ishlaydi |
 | Bepul tarif chegarasi tugaydi | Sarfni kuzatish, xabarnomalarni kamaytirish, yangi tuman yoqmaslik |
 | Yo’lovchi tashish va shaxsiy ma’lumot bo’yicha qonun talablari | Ochiq ishga tushirishdan oldin yurist bilan tekshirish |

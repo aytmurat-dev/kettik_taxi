@@ -113,7 +113,6 @@ Bu fayl avtomatik yaratiladi (`npm run texts`). Matnni o'zgartirish uchun `share
 | call | Qońıraw etiw | Қоңыраў етиў |
 | copy | Nusqa alıw | Нусқа алыў |
 | copied | Nusqa alındı | Нусқа алынды |
-| hidden_phone | Nomeri jasırılǵan | Номери жасырылған |
 | only_driver | Jolawshı nomerin tek aydawshılar kóredi. | Жолаўшы номерин тек айдаўшылар көреди. |
 | need_car | Aldın mashinańızdı qosıń | Алдын машинаңызды қосың |
 | gone | Bul daǵaza jabılǵan | Бул дағаза жабылған |
@@ -143,8 +142,6 @@ Bu fayl avtomatik yaratiladi (`npm run texts`). Matnni o'zgartirish uchun `share
 | cars_n | Bir taksige 4 adam sıyadı. Keminde {n} taksi kerek boladı. | Бир таксиге 4 адам сыяды. Кеминде {n} такси керек болады. |
 | note | Túsindirme | Түсиндирме |
 | note_ph | Mısalı: júgim bar | Мысалы: жүгим бар |
-| hide | Nomerimdi jasırıw | Номеримди жасырыў |
-| hide_d | Aydawshı daǵazanı kóredi, biraq qońıraw ete almaydı. | Айдаўшы дағазаны көреди, бирақ қоңыраў ете алмайды. |
 | phone_seen | Nomerińizdi aydawshılar kóredi hám sizge qońıraw etedi. | Номериңизди айдаўшылар көреди ҳәм сизге қоңыраў етеди. |
 | publish | Daǵazanı shıǵarıw | Дағазаны шығарыў |
 | sending | Jiberilmekte | Жиберилмекте |

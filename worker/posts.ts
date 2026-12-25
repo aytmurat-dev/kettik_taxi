@@ -8,13 +8,13 @@ export interface Row {
   id: number; owner_id: number; kind: PostKind;
   from_district: number; from_stop: number; to_district: number; to_stop: number;
   price: number | null; depart_at: number | null;
-  seats_total: number; seats_free: number; people: number; note: string; hide_phone: number; door: number;
+  seats_total: number; seats_free: number; people: number; note: string; door: number;
   status: PostStatus; expires_at: number; updated_at: number; rev: number; last_key: string | null;
   name: string; alphabet: "lat" | "cyr" | null; bot_ok: number;
   type: string | null; brand: string; color: string; plate: string;
 }
 export const SELECT_POST = `SELECT p.id, p.owner_id, p.kind, p.from_district, p.from_stop, p.to_district, p.to_stop,
-  p.price, p.depart_at, p.seats_total, p.seats_free, p.people, p.note, p.hide_phone, p.door,
+  p.price, p.depart_at, p.seats_total, p.seats_free, p.people, p.note, p.door,
   CASE WHEN p.status = 'active' AND p.kind <> 'pass' AND p.seats_free = 0 THEN 'full' ELSE p.status END AS status, p.expires_at,
   p.updated_at, p.rev, p.last_key, u.name, u.alphabet, u.bot_ok, v.type, v.brand, v.color, v.plate
   FROM posts p JOIN users u ON u.id = p.owner_id LEFT JOIN vehicles v ON v.user_id = p.owner_id`;
@@ -26,7 +26,7 @@ export const toPost = (r: Row): Post => ({
   id: r.id, kind: r.kind, name: r.name,
   fd: r.from_district, fs: r.from_stop, td: r.to_district, ts: r.to_stop,
   price: r.price, at: r.depart_at, free: r.seats_free, total: r.seats_total, people: r.people,
-  note: r.note, hide: r.hide_phone === 1, door: r.door === 1, exp: r.expires_at, upd: r.updated_at, rev: r.rev,
+  note: r.note, door: r.door === 1, exp: r.expires_at, upd: r.updated_at, rev: r.rev,
   car: r.kind !== "pass" && r.type ? { type: r.type, brand: r.brand, color: r.color, plate: r.plate } : null,
 });
 export const toMine = (r: Row): MyPost => ({ ...toPost(r), status: r.status, key: r.last_key });
@@ -70,7 +70,7 @@ export async function closeAllOf(env: Env, ownerId: number, reason: string, now 
 export interface NewPost {
   kind: PostKind; fromStop: number; toStop: number;
   date: string | null; time: string | null;
-  seats: number; price: number | null; people: number; note: string; hide: boolean;
+  seats: number; price: number | null; people: number; note: string;
   /** Manzildan manzilga. Bekatlar bu holda faqat tumanni bildiradi va hech qayerda ko'rsatilmaydi */
   door: boolean;
 }
@@ -93,7 +93,7 @@ export function parseNewPost(b: Record<string, unknown>, now: number): NewPost &
   if (n < 1 || n > LIMITS.maxSeats) throw new ApiError("bad");
   return {
     kind, fromStop, toStop, date, time, at, seats: kind === "pass" ? 0 : seats, people: kind === "pass" ? people : 0,
-    price: kind === "pass" ? null : price, note: kind === "pass" ? clean(b.note, LIMITS.noteLen) : "", hide: kind === "pass" && b.hide === true, door: b.door === true,
+    price: kind === "pass" ? null : price, note: kind === "pass" ? clean(b.note, LIMITS.noteLen) : "", door: b.door === true,
   };
 }
 
@@ -109,16 +109,16 @@ export async function createPost(env: Env, uid: number, p: NewPost & { at: numbe
     // Muddati o'tgan, lekin cron hali yopmagan e'lon yangisiga to'sqinlik qilmasin
     db.prepare(`UPDATE posts SET status = 'closed', close_reason = 'expired', rev = rev + 1 WHERE owner_id = ? AND status <> 'closed' AND expires_at <= ? RETURNING id`).bind(uid, now),
     db.prepare(`INSERT INTO posts (owner_id, kind, from_district, from_stop, to_district, to_stop, price, depart_at,
-        seats_total, seats_free, people, note, hide_phone, door, status, expires_at, created_at, updated_at, last_key)
-      SELECT ?1, ?2, f.district_id, f.id, t.district_id, t.id, ?3, ?4, ?5, ?5, ?6, ?7, ?8, ?13, 'active', max(?9, coalesce(?4, 0)) + ${DURATION}, ?9, ?9, ?10
+        seats_total, seats_free, people, note, door, status, expires_at, created_at, updated_at, last_key)
+      SELECT ?1, ?2, f.district_id, f.id, t.district_id, t.id, ?3, ?4, ?5, ?5, ?6, ?7, ?8, 'active', max(?9, coalesce(?4, 0)) + ${DURATION}, ?9, ?9, ?10
       FROM stops f, stops t, districts fd, districts td
       WHERE f.id = ?11 AND t.id = ?12 AND f.hidden = 0 AND t.hidden = 0
         AND fd.id = f.district_id AND td.id = t.district_id AND fd.enabled = 1 AND td.enabled = 1
-        AND (?13 = 0 OR f.district_id <> t.district_id)
+        AND (?8 = 0 OR f.district_id <> t.district_id)
         AND (?2 = 'pass' OR ?5 <= (SELECT seats FROM vehicles WHERE user_id = ?1))
         AND (SELECT count(*) FROM posts WHERE owner_id = ?1 AND created_at > ?9 - 3600) < ${LIMITS.postsPerHour}
       ON CONFLICT DO NOTHING`)
-      .bind(uid, p.kind, p.price, p.at, p.seats, p.people, p.note, p.hide ? 1 : 0, now, key, p.fromStop, p.toStop, p.door ? 1 : 0),
+      .bind(uid, p.kind, p.price, p.at, p.seats, p.people, p.note, p.door ? 1 : 0, now, key, p.fromStop, p.toStop),
     open,
     db.prepare(`SELECT count(*) AS n FROM posts WHERE owner_id = ? AND created_at > ? - 3600`).bind(uid, now),
     db.prepare(`SELECT count(*) AS n FROM stops s JOIN districts d ON d.id = s.district_id WHERE s.id IN (?, ?) AND s.hidden = 0 AND d.enabled = 1`).bind(p.fromStop, p.toStop),

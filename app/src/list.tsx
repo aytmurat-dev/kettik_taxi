@@ -87,7 +87,7 @@ export function Dial() {
 
 export function PostCard({ p }: { p: Post }) {
   const pass = p.kind === "pass", mine = S.mine.some((m) => m.id === p.id);
-  const locked = pass && S.me?.role !== "driver" ? "only_driver" : p.hide ? "hidden_phone" : null;
+  const locked = pass && S.me?.role !== "driver" ? "only_driver" : null;
   const move = leaving.has(p.id) ? "a-gone" : arrived.has(p.id) ? "a-new" : "";
   return (
     <article class={`flex flex-col gap-[13px] rounded-[22px] bg-card p-4 ${move}`} onAnimationEnd={(e) => e.target === e.currentTarget && arrived.delete(p.id)}>
