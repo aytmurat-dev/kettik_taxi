@@ -8,14 +8,15 @@ const { chromium } = require("playwright");
 const shots = process.argv[2]; if (shots) mkdirSync(shots, { recursive: true });
 
 const browser = await chromium.launch(); // avval: ochilmasa server ishga tushmaydi va qolib ketmaydi
-const s = await startStack(8791);
+const s = await startStack();
 const errors = [];
 let step = "";
 const log = (m) => { step = m; console.log("•", m); };
 
+/** @param {number} id @param {any} [o] */
 async function phone(id, { dark = false, width = 390, path = "/", tz = "America/New_York", name, live = true } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height: 780 }, timezoneId: tz, deviceScaleFactor: 1, locale: "en-US" });
-  ctx.setDefaultTimeout(6000);
+  ctx.setDefaultTimeout(15_000); // band mashinada birinchi ochilish sekin; tezlik sharti bor joylarda chegara alohida yozilgan
   const page = await ctx.newPage();
   page.on("pageerror", (e) => errors.push(`${id}: ${e.message}`));
   page.on("console", (m) => { if (m.type() === "error" && !/status of (4\d\d)/.test(m.text())) errors.push(`${id}: ${m.text()}`); });

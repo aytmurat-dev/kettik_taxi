@@ -8,7 +8,7 @@
   "scripts": {
     "build": "vite build",
     "dev": "vite build && wrangler dev --test-scheduled",
-    "typecheck": "tsc -p tsconfig.worker.json && tsc -p tsconfig.app.json",
+    "typecheck": "tsc -p tsconfig.worker.json && tsc -p tsconfig.app.json && tsc -p tsconfig.scripts.json",
     "test": "vitest run",
     "size": "node scripts/size.mjs",
     "check": "npm run typecheck && npm run build && npm run size && npm test",
@@ -19,8 +19,12 @@
     "db:local": "wrangler d1 migrations apply DB --local",
     "db:staging": "wrangler d1 migrations apply DB --remote --env staging",
     "db:production": "wrangler d1 migrations apply DB --remote --env production",
-    "deploy:staging": "vite build && npm run db:staging && wrangler deploy --env staging",
-    "deploy:production": "vite build && npm run db:production && wrangler deploy --env production"
+    "release:staging": "node scripts/release.mjs check staging && npm run db:staging && wrangler deploy --env staging",
+    "release:production": "node scripts/release.mjs check production && npm run db:production && wrangler deploy --env production",
+    "deploy:staging": "npm run build && npm run release:staging",
+    "deploy:production": "npm run build && npm run release:production",
+    "health:staging": "node scripts/release.mjs health staging",
+    "health:production": "node scripts/release.mjs health production"
   },
   "dependencies": {
     "grammy": "^1.48.0",
@@ -29,14 +33,14 @@
   },
   "devDependencies": {
     "@cloudflare/vitest-plugin": "^1.13.2",
-    "@cloudflare/workers-types": "^5.20261217.1",
+    "@cloudflare/workers-types": "^5.20261223.1",
     "@tailwindcss/vite": "^4.3.5",
     "@types/node": "^26.6.12",
     "playwright": "^1.66.1",
     "qrcode": "^1.5.4",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.1.2",
-    "vite": "^8.4.5",
+    "vite": "^8.4.6",
     "vitest": "^4.1.0",
     "wrangler": "^4.177.0",
     "ws": "^8.23.4"
