@@ -69,6 +69,7 @@ export const APP = {
   last_t: "Sońǵı daǵaza", free_now: "bos orın", people_now: "adam", full: "Toldı", took: "Otırdı", left: "Tústi", joined: "Qosıldı", parted: "Ketti",
   departed: "Kettim", close_ad: "Daǵazanı jabıw", close_q: "Daǵaza jabılsın ba?", close_yes: "Awa, jabıw", closed: "Daǵaza jabıldı", found: "Taksi taptım",
   match: "Usı jónelistegi jolawshılar", return_ad: "Qaytaman", repeat: "Qayta daǵaza beriw", add_sched: "Rejelestirilgen daǵaza qosıw", add_now: "Házirgi daǵaza qosıw",
+  until: "{t} da jabıladı", extend: "Uzaytıw", extended: "{t} ǵa shekem uzaytıldı", expired: "Daǵaza waqtı tawsıldı hám jabıldı.",
   full_d: "Daǵaza dizimnen alındı. Orın bosasa, «Tústi» túymesin basıń.",
   pass_d: "Daǵazańızdı aydawshılar dizimde kórip tur. Bir bólegińiz taksi tapsa, adam sanın azaytıń.",
   bye: "Aq jol!", bye_return: "Qaytıwǵa daǵaza beriw",
@@ -105,15 +106,15 @@ export const BOT = {
   phone_blocked: "Bul nomer yamasa akkaunt bloklanǵan.",
   phone_moved: "Telefon nomerińiz basqa Telegram akkauntına ótti hám ashıq daǵazańız jabıldı. Dawam etiw ushın qosımshada nomerdi qayta jiberiń.",
   plate_same: "⚠️ {p} mashina nomeri eki akkauntta tur: ID {a} hám ID {b}.",
-  now: "Házir, tolsa ketemen", now_p: "Házir", deal: "Kelisiledi", sum: "{n} swm",
+  now: "Házir, tolsa ketemen", now_p: "Házir",
   left_n: "{n} orın qaldı", full: "TOLDI", closed: "Jabıldı", people: "{n} adam",
-  b_take: "+1 otırdı", b_free: "−1 tústi", b_depart: "Kettim", b_close: "Jabıw", b_extend: "Uzaytıw", b_full: "Toldı",
+  b_take: "+1 otırdı", b_free: "−1 tústi", b_depart: "Kettim", b_close: "Jabıw", b_extend: APP.extend, b_full: "Toldı",
   b_found: "Taksi taptım", b_return: "Qaytaman", b_repeat: "Qayta daǵaza beriw",
-  until: "{t} da jabıladı",
+  until: APP.until,
   ask_d: "⏳ Ele orın bar ma?\nDaǵazańız {t} da jabıladı.", ask_p: "⏳ Taksi ele kerek pe?\nDaǵazańız {t} da jabıladı.",
-  expired: "Daǵaza waqtı tawsıldı hám jabıldı.",
+  expired: APP.expired,
   a_free: "Bos orın: {n}", a_full: "Toldı", a_no: "Orın sanı ózgermedi", a_rate: "Júdá kóp ózgerttińiz. Keyinirek qayta urınıń.", a_gone: "Daǵaza jabılǵan",
-  a_ext: "{t} ǵa shekem uzaytıldı", a_closed: "Daǵaza jabıldı",
+  a_ext: APP.extended, a_closed: "Daǵaza jabıldı",
 } as const;
 
 export const ADMIN = {
@@ -164,7 +165,7 @@ export function whenText(at: number | null, now: number, words: { now: string; t
   const [, m, day] = dateOf(at).split("-");
   return `${day}.${m} ${timeOf(at)}`;
 }
-export const priceText = (price: number | null, a: Alphabet | null) => (price === null ? bt(a, "deal") : bt(a, "sum", { n: showSum(price) }));
+export const priceText = (price: number | null, a: Alphabet | null) => (price === null ? tr(APP.deal, a) : `${showSum(price)} ${tr(APP.currency, a)}`);
 /** Oddiy rang nomi: "Summit White" → "Aq". Haydovchi o'zi yozgan rang o'zgarmaydi */
 export const colorText = (c: string, a: Alphabet | null) => {
   const base = (COLORS as readonly string[]).includes(c) ? c : PAINT[c]?.[0];

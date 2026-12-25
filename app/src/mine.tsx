@@ -1,10 +1,9 @@
 import type { ComponentChildren } from "preact";
 import { useRef, useState } from "preact/hooks";
-import { bt } from "../../shared/texts";
 import { dateOf, timeOf } from "../../shared/time";
 import type { MyPost, Op } from "../../shared/types";
 import { prefill } from "./logic";
-import { S, alpha, countOf, doOp, go, matching, newAd, now, openAds, ownAd, price, resub, set, t, toast, useStore, when } from "./store";
+import { S, countOf, doOp, go, matching, newAd, now, openAds, ownAd, price, resub, set, t, toast, useStore, when } from "./store";
 import { CallBtn } from "./list";
 import { patchMe } from "./profile";
 import { allowWrite } from "./tg";
@@ -19,7 +18,7 @@ function Active({ p, notice }: { p: MyPost; notice: ComponentChildren }) {
   const seat = (op: Op) => { const x = Date.now(); if (x - (last.current[op] ?? 0) < 250) return; last.current[op] = x; void doOp(p, op); };
   const act = async (op: Op, then?: () => void) => { setBusy(op); const ok = await doOp(p, op); setBusy(null); if (ok) then?.(); };
   const wait = (op: Op) => ({ busy: busy === op, disabled: !!busy && busy !== op });
-  const until = bt(alpha(), "until", { t: dateOf(p.exp) === dateOf(now()) ? timeOf(p.exp) : when({ at: p.exp, kind: p.kind }) });
+  const until = t("until", { t: dateOf(p.exp) === dateOf(now()) ? timeOf(p.exp) : when({ at: p.exp, kind: p.kind }) });
   const big = (op: Op, sign: string, label: string, off: boolean, main: boolean) => (
     <button type="button" disabled={off} onClick={() => seat(op)} class={`flex min-h-[76px] flex-col items-center justify-center gap-0.5 rounded-[20px] text-[17px] font-bold disabled:opacity-35 ${main ? "bg-main text-onmain" : "bg-card inset-ring-2 inset-ring-line"}`}><span class="text-[32px] font-black leading-none">{sign}</span>{label}</button>
   );
@@ -31,7 +30,7 @@ function Active({ p, notice }: { p: MyPost; notice: ComponentChildren }) {
       <SeatsK taken={pass ? n : p.total - n} total={pass ? n : p.total} n={n} label={t(pass ? "people_now" : "free_now")} />
     </section>
     {/* Bot so'rovi bilan bir vaqtda: xabar kelmagan odam ham e'lonini saqlab qoladi */}
-    {p.exp - now() <= S.warn * 60 && <Btn kind="plain" icon="clock" {...wait("extend")} onClick={() => act("extend", () => toast(bt(alpha(), "a_ext", { t: timeOf(S.mine.find((x) => x.id === p.id)?.exp ?? p.exp) })))}>{bt(alpha(), "b_extend")}</Btn>}
+    {p.exp - now() <= S.warn * 60 && <Btn kind="plain" icon="clock" {...wait("extend")} onClick={() => act("extend", () => toast(t("extended", { t: timeOf(S.mine.find((x) => x.id === p.id)?.exp ?? p.exp) })))}>{t("extend")}</Btn>}
     <div class="grid grid-cols-2 gap-2.5">
       {pass ? <>{big("part", "−1", t("parted"), n <= 1, false)}{big("join", "+1", t("joined"), n >= 20, false)}</>
         : <>{big("free", "−1", t("left"), n >= p.total, false)}{big("take", "+1", t("took"), full, true)}</>}

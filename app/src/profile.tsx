@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { BRANDS, CAR_TYPES, COLORS, DEFAULT_SEATS, LIMITS, PAINT, PAINTS, fitPlate, normPlate, showPhone, showPlate } from "../../shared/rules";
-import { bt, colorText } from "../../shared/texts";
+import { colorText } from "../../shared/texts";
 import type { Alphabet, Me, Role, Vehicle } from "../../shared/types";
 import { AdBadge } from "./mine";
 import { EMPTY } from "./logic";
@@ -219,7 +219,7 @@ export function Register({ onDone }: { onDone: () => void }) {
       {step < 5 && <Btn kind="ghost" class="shrink-0" disabled={busy} onClick={() => save(step === 2 ? { alphabet: null } : { role: null })}>{t("back")}</Btn>}
       {step === 5 && <>
         <p class="mx-0.5 text-[17px] leading-[1.35] text-pretty">{t("write_d")}</p>
-        <Card class="flex-row!"><span class="grid size-12 shrink-0 place-items-center rounded-xl bg-taxi text-navy"><Logo free class="h-[30px] w-[26px]" /></span><div class="min-w-0"><div class="font-bold">Kettik</div><div class="leading-[1.35]">{bt(alpha(), "expired")}</div></div></Card>
+        <Card class="flex-row!"><span class="grid size-12 shrink-0 place-items-center rounded-xl bg-taxi text-navy"><Logo free class="h-[30px] w-[26px]" /></span><div class="min-w-0"><div class="font-bold">Kettik</div><div class="leading-[1.35]">{t("expired")}</div></div></Card>
         <div class="flex-1" />
         <Btn icon="bell" class="min-h-16! text-[19px]!" onClick={() => finish(true)}>{t("write_b")}</Btn><Btn kind="ghost" onClick={() => finish(false)}>{t("write_skip")}</Btn>
       </>}

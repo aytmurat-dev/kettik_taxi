@@ -177,6 +177,10 @@ Bu fayl avtomatik yaratiladi (`npm run texts`). Matnni o'zgartirish uchun `share
 | repeat | Qayta daǵaza beriw | Қайта дағаза бериў |
 | add_sched | Rejelestirilgen daǵaza qosıw | Режелестирилген дағаза қосыў |
 | add_now | Házirgi daǵaza qosıw | Ҳәзирги дағаза қосыў |
+| until | {t} da jabıladı | {t} да жабылады |
+| extend | Uzaytıw | Узайтыў |
+| extended | {t} ǵa shekem uzaytıldı | {t} ға шекем узайтылды |
+| expired | Daǵaza waqtı tawsıldı hám jabıldı. | Дағаза ўақты таўсылды ҳәм жабылды. |
 | full_d | Daǵaza dizimnen alındı. Orın bosasa, «Tústi» túymesin basıń. | Дағаза дизимнен алынды. Орын босаса, «Түсти» түймесин басың. |
 | pass_d | Daǵazańızdı aydawshılar dizimde kórip tur. Bir bólegińiz taksi tapsa, adam sanın azaytıń. | Дағазаңызды айдаўшылар дизимде көрип тур. Бир бөлегиңиз такси тапса, адам санын азайтың. |
 | bye | Aq jol! | Ақ жол! |
@@ -258,8 +262,6 @@ Bu fayl avtomatik yaratiladi (`npm run texts`). Matnni o'zgartirish uchun `share
 | plate_same | ⚠️ {p} mashina nomeri eki akkauntta tur: ID {a} hám ID {b}. | ⚠️ {p} машина номери еки аккаунтта тур: ЫД {a} ҳәм ЫД {b}. |
 | now | Házir, tolsa ketemen | Ҳәзир, толса кетемен |
 | now_p | Házir | Ҳәзир |
-| deal | Kelisiledi | Келисиледи |
-| sum | {n} swm | {n} сўм |
 | left_n | {n} orın qaldı | {n} орын қалды |
 | full | TOLDI | ТОЛДЫ |
 | closed | Jabıldı | Жабылды |
