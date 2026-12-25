@@ -108,9 +108,11 @@ export async function run<T>(f: () => Promise<T>): Promise<T | undefined> {
 }
 
 export async function boot() {
+  const had = [...S.mine, S.last];
   const b = await call<Boot>("GET", `/boot?lv=${S.places?.v ?? 0}`, undefined, 2);
   const f = S.filter;
-  const mine = freshMine(b.mine, [...S.mine, S.last]);
+  // Serverdagidan yangi bo'lishi mumkin bo'lgani faqat shu so'rov yo'lda ekan o'zgargani. Baza eski nusxadan tiklansa, keshdagi katta `rev` to'sqinlik qilmaydi
+  const mine = freshMine(b.mine, [...S.mine, S.last].filter((p) => !had.includes(p)));
   const first = !S.savedAt && f.fd === null && f.td === null;
   set({
     me: b.me, mine: mine.open, last: mine.closed ?? b.last, places: b.places ?? S.places, admin: b.admin, bot: b.bot, duration: b.duration,

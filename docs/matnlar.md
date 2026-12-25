@@ -43,6 +43,7 @@ Bu fayl avtomatik yaratiladi (`npm run texts`). Matnni o'zgartirish uchun `share
 | write_d | Daǵazańız ózi jabılsa, bot sizge xabar beredi. | Дағазаңыз өзи жабылса, бот сизге хабар береди. |
 | write_b | Ruqsat beriw | Руқсат бериў |
 | write_skip | Házir emes | Ҳәзир емес |
+| bot_off | Bot sizge jaza almay atır: daǵazańız jabılatuǵınında xabar kelmeydi. | Бот сизге жаза алмай атыр: дағазаңыз жабылатуғынында хабар келмейди. |
 | reg_car | Mashinańız | Машинаңыз |
 | car_brand | Markası | Маркасы |
 | car_brand_ph | Markasın jazıń | Маркасын жазың |
@@ -76,6 +77,7 @@ Bu fayl avtomatik yaratiladi (`npm run texts`). Matnni o'zgartirish uchun `share
 | to | Qay jerge | Қай жерге |
 | swap | Almastırıw | Алмастырыў |
 | all_routes | Barlıq jónelisler | Барлық жөнелислер |
+| many | Eń sońǵı {n} daǵaza kórsetildi. Basqaların kóriw ushın jónelisti tańlań. | Ең соңғы {n} дағаза көрсетилди. Басқаларын көриў ушын жөнелисти таңлаң. |
 | filter | Filtr | Филтр |
 | show_taxi | Kórsetiw: {n} taksi | Көрсетиў: {n} такси |
 | show_pass | Kórsetiw: {n} adam | Көрсетиў: {n} адам |

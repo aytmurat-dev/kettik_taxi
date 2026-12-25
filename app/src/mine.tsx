@@ -1,8 +1,10 @@
 import { useRef, useState } from "preact/hooks";
 import { timeOf } from "../../shared/time";
 import type { MyPost, Op } from "../../shared/types";
-import { countOf, doOp, go, matching, newAd, now, openAds, ownAd, prefill, price, set, t, toast, useStore, when } from "./store";
+import { S, countOf, doOp, go, matching, newAd, now, openAds, ownAd, prefill, price, set, t, toast, useStore, when } from "./store";
 import { CallBtn } from "./list";
+import { patchMe } from "./profile";
+import { allowWrite } from "./tg";
 import { Brief, Btn, Card, Choice, Confirm, Icon, Logo, Page, PeopleBadge, Person, SeatBadge, SeatsK, Title, btn, wayName, wayStops } from "./ui";
 
 const Info = ({ p }: { p: MyPost }) => <div><h1 class="text-[21px] font-black leading-[1.2] wrap-break-word">{wayName(p)}</h1><div class="text-[15px] font-medium wrap-break-word">{wayStops(p)} · <span class="whitespace-nowrap">{p.kind === "pass" ? when(p) : price(p.price)}</span></div></div>;
@@ -44,6 +46,7 @@ function Active({ p }: { p: MyPost }) {
     </section>}
     {!pass && openAds().length === 1 && <Btn kind="ghost" icon="ad" class="text-ink!" onClick={() => newAd({ ...prefill(p, "repeat"), kind: p.kind === "now" ? "sched" : "now" })}>{t(p.kind === "now" ? "add_sched" : "add_now")}</Btn>}
     <Btn kind="danger" onClick={() => setAsk(true)}>{t("close_ad")}</Btn>
+    {!S.me?.botOk && <Card><p class="text-[17px] text-pretty">{t("bot_off")}</p><Btn icon="bell" onClick={async () => { if (await allowWrite()) await patchMe({ botOk: true }); }}>{t("write_b")}</Btn></Card>}
     {ask && <Confirm title={t("close_q")} yes={t("close_yes")} onClose={() => setAsk(false)} onYes={() => void doOp(p, "close")}><Brief p={p} extra={<AdBadge p={p} />} /></Confirm>}
   </>;
 }

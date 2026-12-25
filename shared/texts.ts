@@ -24,7 +24,7 @@ export const APP = {
   phone_late: "Nomer ele kelmedi", phone_late_d: "Internetti tekserip, qayta urınıń.",
   phone_no: "Nomer jiberilmedi", phone_no_new: "Dawam etiw ushın nomer kerek.", phone_no_old: "Siz ruqsat bermedińiz. Eski nomer ózgermedi.",
   write_t: "Xabarlarǵa ruqsat", write_d: "Daǵazańız ózi jabılsa, bot sizge xabar beredi.",
-  write_b: "Ruqsat beriw", write_skip: "Házir emes",
+  write_b: "Ruqsat beriw", write_skip: "Házir emes", bot_off: "Bot sizge jaza almay atır: daǵazańız jabılatuǵınında xabar kelmeydi.",
   reg_car: "Mashinańız", car_brand: "Markası", car_brand_ph: "Markasın jazıń", car_color: "Reńi",
   car_plate: "Mámleketlik nomeri", car_sample: "Úlgi: {s}", car_region: "Region kodı", plate_own: "Jeke", plate_state: "Mámleketlik", plate_kind: "Nomer túri", car_seats: "Jolawshı orınları",
   color_own: "Basqa reń", color_own_d: "Dizimde joq bolsa, ózińiz jazıń", color_ph: "Mısalı: Kók-jasıl", color_list: "Dizimge qaytıw",
@@ -34,7 +34,7 @@ export const APP = {
   nav_mine: "Daǵazam", nav_me: "Profil",
   // Ro'yxat
   taxis: "Taksiler", passengers: "Jolawshılar", from: "Qay jerden", to: "Qay jerge", swap: "Almastırıw",
-  all_routes: "Barlıq jónelisler", filter: "Filtr", show_taxi: "Kórsetiw: {n} taksi", show_pass: "Kórsetiw: {n} adam", clear: "Tazalaw",
+  all_routes: "Barlıq jónelisler", many: "Eń sońǵı {n} daǵaza kórsetildi. Basqaların kóriw ushın jónelisti tańlań.", filter: "Filtr", show_taxi: "Kórsetiw: {n} taksi", show_pass: "Kórsetiw: {n} adam", clear: "Tazalaw",
   any: "Qálegen jer", which_stop: "{d}: qaysı bándirgi?", people_q: "Neshe adam",
   door: "Mánzilden mánzilge", door_a: "Mánzilden", door_b: "Mánzilge",
   door_find: "Úyińizden alıp, úyge shekem aparadı", door_find_d: "Úyinen alıp, úyge shekem aparıw kerek",
