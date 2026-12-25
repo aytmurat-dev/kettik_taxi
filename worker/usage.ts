@@ -64,7 +64,8 @@ export async function checkBot(env: Env, now = nowSec()) {
   const w = r.ok ? (r.result as unknown as { url?: string; pending_update_count?: number; last_error_date?: number; last_error_message?: string }) : null;
   const err = !r.ok ? `Telegram ${r.code} ${r.description}`
     : w?.url !== `${env.APP_URL}/bot/webhook` ? "webhook basqa mánzilde"
-    : (w.last_error_date ?? 0) > now - 3600 ? `${w.last_error_message}, kútip turǵan xabarlar: ${w.pending_update_count ?? 0}` : null;
+    // Kutayotgani bo'lmasa, xato bir lahzalik bo'lgan: Telegram qayta yuborib, xabar yetib kelgan
+    : (w.last_error_date ?? 0) > now - 3600 && w.pending_update_count ? `${w.last_error_message}, kútip turǵan xabarlar: ${w.pending_update_count}` : null;
   await env.DB.prepare("INSERT INTO settings (key, value) VALUES ('bot', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value").bind(JSON.stringify({ at: now, err })).run();
   // Telegram bir lahza javob bermagani xato emas
   if (err && !(!r.ok && (r.code === 0 || r.code >= 500))) await alertAdmins(env, `⚠️ Kettik (${env.ENVIRONMENT}): botqa xabarlar kelmey atır. ${plain(err)}`, `bot:${utcDay(now)}`);

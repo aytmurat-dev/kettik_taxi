@@ -8,7 +8,7 @@ import { freshMine, type MyPost } from "../shared/types";
 import { scheduled, tick } from "../worker/cron";
 import { hub, nowSec, sender } from "../worker/env";
 import { Hub } from "../worker/hub";
-import { loadRows } from "../worker/posts";
+import { applyOp, loadRows } from "../worker/posts";
 import type { Sender } from "../worker/sender";
 import { checkBot, checkUsage, report, saveUsage } from "../worker/usage";
 import { ADMIN, admin, api, boot, clock, connect, contact, drain, driver, hook, live, need, op, passenger, request, stops, taxi, telegram } from "./helpers";
@@ -69,6 +69,12 @@ describe("Telegram javobi", () => {
     expect(await one("SELECT count(*) AS n FROM outbox WHERE status = 'pending'")).toEqual({ n: 12 });
     expect(await inSender((_, s) => s.storage.get<number>("paused") as Promise<number>)).toBeGreaterThan(nowSec() + 500);
   });
+  it("boshqaruv xabarlarida 429 bo'lsa, qolgani yuborilmaydi va kechiktiriladi", async () => {
+    for (let i = 1; i <= 8; i++) { await driver(i); await taxi(i); } await drain(); telegram.calls = [];
+    await env.DB.prepare("UPDATE bot_messages SET want_rev = shown_rev + 1").run();
+    telegram.reply = () => ({ ok: false, error_code: 429, description: "x", parameters: { retry_after: 600 } }); await inSender(async (o) => o.mirrors(nowSec()));
+    expect(telegram.calls).toHaveLength(5); expect(await one(`SELECT count(*) AS n FROM bot_messages WHERE next_at > ${nowSec() + 500} AND message_id > 0`)).toEqual({ n: 8 });
+  });
   it("boshqaruv xabarlarida 429 bo'lsa, navbatdagi ish ham kutadi", async () => {
     await driver(1); await drain(); telegram.calls = [];
     telegram.reply = (c) => (c.body.text?.startsWith("🚕") ? { ok: false, error_code: 429, description: "x", parameters: { retry_after: 600 } } : null);
@@ -94,9 +100,13 @@ describe("baza yuborish paytida yiqilsa", () => {
     await env.DB.prepare("UPDATE outbox SET not_before = 0").run(); await wake(); await wake(); expect(asks()).toHaveLength(2);
   });
   it("boshqaruv xabarining raqami yo'qolmaydi: keyin tahrirlanadi, ikkinchisi ketmaydi", async () => {
-    await driver(1); await drain(); telegram.calls = []; await breakSender("SET message_id = ?, shown_rev = max"); const { post } = (await taxi(1)).data; await drain();
+    await driver(1); await drain(); telegram.calls = []; await breakSender("SET message_id = j.m"); const { post } = (await taxi(1)).data; await drain();
     await op(1, post.id, "take"); await wake();
     expect(posts()).toHaveLength(1); expect(telegram.of("editMessageText", 1).at(-1)!.body.text).toContain("3 orın qaldı");
+  });
+  it("kutib turgan yozuv baza hali tuzalmagan bo'lsa ham o'chib ketmaydi", async () => {
+    await driver(1); await drain(); telegram.calls = []; await breakSender("SET message_id = j.m", 2); await taxi(1); await drain(); await wake();
+    expect(await one("SELECT message_id FROM bot_messages")).toEqual({ message_id: -1 }); await wake(); expect((await one("SELECT message_id AS n FROM bot_messages")).n).toBeGreaterThan(0); expect(posts()).toHaveLength(1);
   });
   it("tuzalmaydigan yozuv navbatni to'xtatib qo'ymaydi", async () => {
     await asked(); await inSender((_, s) => s.storage.put("unsaved", [["UPDATE yoq SET x = 1"]])); await wake();
@@ -114,6 +124,14 @@ describe("boshqaruv xabari", () => {
     expect(answer()).toBe("Bos orın: 2");
     expect(telegram.of("editMessageText", 1).at(-1)!.body).toMatchObject({ message_id: 77, text: expect.stringContaining("2 orın qaldı") });
     expect(posts()).toHaveLength(1);
+  });
+  it("javob kutilayotganda tugma bosilib raqami topilsa, u o'chib ketmaydi", async () => {
+    await driver(1); await drain();
+    vi.spyOn(globalThis, "fetch").mockImplementation((async (u: string, i: RequestInit) => {
+      if (!String(u).endsWith("/sendMessage")) return telegram.fetch(u, i);
+      await env.DB.prepare("UPDATE bot_messages SET message_id = 77, shown_rev = 0").run(); throw new Error("timeout");
+    }) as typeof fetch);
+    await taxi(1); await drain(); expect(await one("SELECT message_id FROM bot_messages")).toEqual({ message_id: 77 }); expect(telegram.of("editMessageText", 1).at(-1)!.body.message_id).toBe(77);
   });
   it("so'rov xabarining raqami boshqaruv xabariniki deb olinmaydi", async () => {
     await driver(1); const { post } = (await taxi(1)).data; await drain(); await env.DB.prepare("UPDATE bot_messages SET message_id = -1").run();
@@ -142,6 +160,10 @@ describe("bot tugmasi", () => {
     expect(await applied(() => tap(1, `take:${post.id}:1`, 101))).toBe(1);
     await op(1, post.id, "close"); expect(await applied(() => tap(1, `take:${post.id}:2`, 101))).toBe(0); expect(answer()).toBe("Daǵaza jabılǵan");
     expect(telegram.of("editMessageReplyMarkup", 1)).toHaveLength(1);
+  });
+  it("bazaga yozilib, tarqatilmay qolgan bosish qaytarilsa, tarqatiladi", async () => {
+    await driver(1); const { post } = (await taxi(1)).data; await drain(); await applyOp(env, 1, post.id, "take", "b:take:1");
+    expect(await applied(() => tap(1, `take:${post.id}:1`, 101))).toBe(1); expect(answer()).toBe("Bos orın: 3");
   });
   it("allaqachon to'lgan e'londa «Toldı»: haqiqiy holat aytiladi va tugmalar olinadi", async () => {
     await driver(1); const { post } = (await taxi(1)).data; await op(1, post.id, "fill"); await tap(1, `fill:${post.id}:x${post.exp}`, 102, "⏳");
@@ -240,6 +262,9 @@ describe("limit va kuzatuv", () => {
     const alerts = () => telegram.of("sendMessage", ADMIN).filter((c) => c.body.text.includes("botqa"));
     info({ url: `${env.APP_URL}/bot/webhook`, last_error_date: nowSec() - 9000, last_error_message: "eski" }); await scheduled(env, Math.ceil(nowSec() / 3600) * 3600 + 300); await drain();
     expect(alerts()).toHaveLength(0); expect((await state()).err).toBeNull();
+    const last = { url: `${env.APP_URL}/bot/webhook`, last_error_date: nowSec() - 60, last_error_message: "500" };
+    info({ ...last, pending_update_count: 0 }); await checkBot(env); await drain(); expect(alerts()).toHaveLength(0); expect((await state()).err).toBeNull(); // xato bo'lgan, keyin yetib kelgan
+    info({ ...last, pending_update_count: 2 }); await checkBot(env); expect((await state()).err).toContain("500"); await drain(); telegram.calls = []; await env.DB.prepare("DELETE FROM outbox").run();
     info({ url: "https://boshqa/x" }); await checkBot(env); await checkBot(env); await drain();
     expect(alerts()).toHaveLength(1); expect((await state()).err).toBeTruthy();
     telegram.reply = (c) => (c.method === "getWebhookInfo" ? { ok: false, error_code: 401, description: "Unauthorized" } : null); await checkBot(env); expect((await state()).err).toContain("401");
@@ -247,6 +272,18 @@ describe("limit va kuzatuv", () => {
   it("baza yiqilsa ham admin xabar oladi, soatiga bitta", async () => {
     const e = { ...env, DB: flaky("INSERT", 9) }; for (const w of ["a", "b"]) await report(e, w, new Error("D1_ERROR: <x>"));
     expect(telegram.of("sendMessage", ADMIN).map((c) => c.body.text)).toEqual(["⚠️ Kettik (local): a\nD1_ERROR:  x "]);
+  });
+  it("navbatsiz xabar Telegram uzilishida yo'qolmaydi: keyingi xatoda yana urinadi", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {}); const limit = () => report(env, "a", new Error("D1_ERROR: exceeded its daily limit"));
+    telegram.reply = () => new Response("x", { status: 502 }); await limit(); telegram.reply = null; telegram.calls = [];
+    await limit(); await limit(); expect(telegram.of("sendMessage", ADMIN)).toHaveLength(1);
+  });
+  it("tugmadan keyingi fon ishi yiqilsa, admin biladi", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {}); await driver(1); const { post } = (await taxi(1)).data; await drain(); const id = (await one("SELECT message_id AS n FROM bot_messages")).n;
+    await env.DB.prepare("UPDATE bot_messages SET message_id = -1").run();
+    await env.DB.prepare("CREATE TRIGGER uzilish BEFORE UPDATE OF message_id ON bot_messages BEGIN SELECT RAISE(ABORT, 'uzildi'); END").run();
+    await tap(1, `take:${post.id}:1`, id); await env.DB.prepare("DROP TRIGGER uzilish").run(); await drain();
+    expect(telegram.of("sendMessage", ADMIN).at(-1)?.body.text).toContain("uzildi");
   });
   it("bot tokeni logga ham, adminga ham, bazaga ham tushmaydi", async () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {}), token = `12345678:${"A".repeat(35)}`, e = new Error(`Invalid URL: https://api.telegram.org/bot${token}/x`);
