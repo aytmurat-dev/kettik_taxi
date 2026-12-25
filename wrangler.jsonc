@@ -19,7 +19,8 @@
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Hub", "Sender"] }],
   // Bitta odamga daqiqasiga 10 ta profil o'zgarishi (worker/api.ts, calm)
   "ratelimits": [{ "name": "CALM", "namespace_id": "1001", "simple": { "limit": 10, "period": 60 } }],
-  // ADMIN_IDS bu yerda emas: u `wrangler secret put` bilan kiritiladi (README, 5-qadam), kompyuterda .dev.vars dan olinadi
+  // ADMIN_IDS bu yerda emas: u `wrangler secret put` bilan kiritiladi (README, 5-qadam), kompyuterda .dev.vars dan olinadi.
+  // Ixtiyoriy SUPPORT (https://t.me/...): bloklangan odam adminga yozadigan havola
   "vars": { "ENVIRONMENT": "local", "BOT_USERNAME": "kettik_local_bot", "APP_URL": "http://localhost:8787", "DO_HINT": "eeur" },
   "env": {
     "staging": {

@@ -52,8 +52,8 @@ Avval sinov (`staging`), keyin xuddi shu qadamlar asosiy muhit (`production`) uc
 2. **Cloudflare.** Yangi hisob oching (bepul tarif, ikki bosqichli himoya), keyin:
    ```sh
    npx wrangler login
-   npx wrangler d1 create kettik-staging --location eeur
-   npx wrangler d1 create kettik --location eeur
+   npx wrangler d1 create kettik-staging --location eeur --update-config=false
+   npx wrangler d1 create kettik --location eeur --update-config=false
    ```
 3. **`wrangler.jsonc`.** Fayldagi sinov muhiti qiymatlari (bot, baza, manzil) shu loyiha muallifiniki, o'z hisobingizda ular ishlamaydi. `env.staging` va `env.production` ichida uchtadan qiymatni almashtiring:
 
@@ -63,7 +63,11 @@ Avval sinov (`staging`), keyin xuddi shu qadamlar asosiy muhit (`production`) uc
    | `BOT_USERNAME` | BotFather, @ belgisisiz |
    | `APP_URL` | `https://<name>.<subdomen>.workers.dev`, oxirida / yo'q. `name` faylda tayyor, subdomen: Cloudflare → Workers & Pages. BotFather'dagi manzil ham shu |
 
-   To'rtinchisi, `ADMIN_IDS`, maxfiy kalit bo'lib kiritiladi (5-qadam), bu faylga yozmang: repo ochiq. To'ldirilmagan yoki xato qiymat bo'lsa, joylash bazaga tegmasdan to'xtaydi.
+   `APP_URL` o'zgarsa, `app/public/_headers` dagi `connect-src` da ham o'sha muhit manzilini almashtiring (`https://` o'rniga `wss://`): mos kelmasa, test yiqiladi va GitHub joylamaydi.
+
+   Ixtiyoriy: `vars` ga `"SUPPORT": "https://t.me/<admin yoki guruh>"` qo'shilsa, bloklangan odam ekranida «Adminge jazıw» tugmasi chiqadi.
+
+   Yana biri, `ADMIN_IDS`, maxfiy kalit bo'lib kiritiladi (5-qadam), bu faylga yozmang: repo ochiq. To'ldirilmagan yoki xato qiymat bo'lsa, joylash bazaga tegmasdan to'xtaydi.
 4. **Joylash.** `npm run deploy:staging`
 5. **Maxfiy kalitlar.** Ularni chatga ham, faylga ham yozmang, buyruq o'zi so'raydi:
    ```sh
@@ -106,13 +110,30 @@ Xatolar va limit haqida bot adminlarga o'zi yozadi. Lekin bot, cron yoki bazanin
 
 `MONITOR_URL` repo o'zgaruvchisiga production `APP_URL` ni yozsangiz, `monitor.yml` buni yarim soatda bir tekshiradi va yiqilsa GitHub email yuboradi. GitHub jadvali kechikishi mumkin, repo 60 kun jim tursa to'xtaydi. Tezroq xabar kerak bo'lsa, istalgan bepul monitorda `<APP_URL>/api/health?full` ni 5 daqiqada bir tekshirtiring (kuniga 288 so'rov). Cloudflare → Notifications da Workers va D1 ogohlantirishlarini ham email'ga yoqing.
 
+Loglarda so'rov yozuvlari o'chirilgan (`invocation_logs: false`), faqat xatolar qoladi. Birinchi joylashdan keyin bir marta tekshiring: ilovani oching, keyin Cloudflare → Workers & Pages → `kettik-staging` → Observability da `sec-websocket-protocol` ni qidiring. Hech narsa topilmasligi kerak.
+
 ### Hududni tanlash
 
-Baza hududi yaratilganda tanlanadi (`--location weur`, `eeur`, `apac`), jonli obyektniki `DO_HINT` bilan. Ikkalasi bir joyda bo'lsin. Obyekt hududi birinchi ishga tushganda belgilanadi va keyin o'zgarmaydi, shuning uchun sinovni birinchi foydalanuvchidan oldin o'tkazing.
+Baza hududi yaratilganda tanlanadi (`--location weur`, `eeur`, `apac`), jonli obyektniki `DO_HINT` bilan. Ikkalasi bir joyda bo'lsin. Obyekt hududi birinchi ishga tushganda belgilanadi va keyin o'zgarmaydi, shuning uchun hududni **sinov muhitida** o'lchab tanlang, asosiy muhitni undan keyin joylang.
 
 Nukusdagi internetda ilovani admin hisobi bilan oching: Profil → Admin bólimi → «Tezlikti ólshew». 3–5 marta bosing.
 
-Javobda so'rov tushgan Cloudflare nuqtasi, `DO_HINT`, baza va jonli obyekt vaqti (millisekund) chiqadi. Biri ikkinchisidan ancha katta bo'lsa, hududlar mos emas: baza hali bo'sh paytda uni boshqa `--location` bilan qayta yarating va `DO_HINT` ni moslang.
+Javobda so'rov tushgan Cloudflare nuqtasi, `DO_HINT`, baza va jonli obyekt vaqti (millisekund) chiqadi. Biri ikkinchisidan ancha katta bo'lsa, hududlar mos emas:
+
+- **Boshqa hududni sinash:** `npx wrangler delete --env staging` (jonli obyekt va maxfiy kalitlar ham o'chadi), `DO_HINT` ni o'zgartiring va yangi `--location` bilan 2–7-qadamlarni qaytaring. Yaxshi chiqqan qiymatlarni `env.production` ga ham yozing.
+- **Muhitda foydalanuvchilar bor:** `DO_HINT` ni almashtirish endi ta'sir qilmaydi. Faqat bazani obyekt yoniga ko'chirish mumkin: yangi `--location` va pastdagi «7 kundan uzoq nusxa» tartibi.
+
+### O'z domeni va so'rovlar chegarasi
+
+`workers.dev` manzili oldiga so'rovlar chegarasini qo'yib bo'lmaydi, kunlik limit esa hisobdagi hamma so'rovni sanaydi. O'z domenida Cloudflare ortiqcha so'rovni Worker'gacha to'xtatadi. Buni foydalanuvchilar kelishidan oldin qiling: eski bot xabarlaridagi tugmalar eski manzilni ochadi.
+
+1. Domenni Cloudflare hisobiga ulang (Add a domain).
+2. `wrangler.jsonc`, `env.production` ichiga: `"workers_dev": false, "preview_urls": false, "routes": [{ "pattern": "<domen>", "custom_domain": true }]`. `APP_URL` = `https://<domen>`.
+3. `app/public/_headers`: `connect-src` da `wss://<domen>`, `/*` ostiga `Strict-Transport-Security: max-age=31536000` qatori.
+4. Joylang, BotFather'dagi manzilni almashtiring, 6-qadamni qaytaring. `MONITOR_URL` bo'lsa, uni ham.
+5. Cloudflare → domen → Security → Rate limiting rules: `starts_with(http.request.uri.path, "/api/")`, IP bo'yicha. `/bot/webhook` ni qo'shmang: Telegram hamma xabarni bir necha IP'dan yuboradi. Mobil operatorda ko'p odam bitta IP'dan chiqadi, shuning uchun chegarani kengroq oling (masalan, 10 soniyada 100 ta) va birinchi kunlari Security → Events da oddiy odamlar to'silmayotganini ko'ring.
+
+Bu bitta manbadan kelgan oqimni sekinlashtiradi, lekin to'liq kafolat emas: 100 000 so'rov kuniga sekundiga 1,2 ta degani. Kunlik chegara faqat pullik Workers tarifida yo'q. Domen ham, tarif ham olinmasa, limit tugagan kuni xizmat 05:00 gacha to'xtashi mumkin. Sinov muhitini alohida Cloudflare hisobida ochsangiz, u asosiy muhitning limitini yemaydi.
 
 ### Migratsiya yozish
 
@@ -130,7 +151,7 @@ Buyruqlar asosiy muhit uchun; sinovda `production` o'rniga `staging`, `kettik` o
 | Yangi versiya buzuq | `npx wrangler rollback --env production`, keyin `npm run health:production`. Baza o'zgarmaydi (yuqorida, «Migratsiya yozish»). Bitta istisno: `0005` dan oldingi versiyalarga qaytib bo'lmaydi. |
 | Joylash yarmida yiqildi | Migratsiya o'tib, kod joylanmagan bo'lsa, eski kod yangi bazada ishlayveradi. Sababini tuzatib, joylashni qaytaring: o'tgan migratsiya ikkinchi marta yurmaydi. Migratsiyaning o'zi yiqilsa, o'sha fayl to'liq bekor bo'ladi. |
 | Bazani orqaga qaytarish | Pastdagi «Bazani tiklash». |
-| Xatolarni ko'rish | `npx wrangler tail --env production`. Adminlarga ham Telegram orqali keladi. |
+| Xatolarni ko'rish | `npx wrangler tail --env production`. Adminlarga ham Telegram orqali keladi. `tail` chiqishini hech kimga yubormang: so'rov sarlavhalarida kirish ma'lumoti bo'lishi mumkin. |
 | Bot javob bermayapti | `npm run health:production`, keyin 6-qadamni qaytaring. |
 | Kunlik limit tugadi | Xizmat 05:00 da o'zi tiklanadi, ilova saqlangan ro'yxatni ko'rsatib turadi. Keyin admin bo'limida (yoki Cloudflare panelida) qaysi ko'rsatkich o'sganini ko'ring. Bir odamdan kelsa, bloklang; oddiy o'sish bo'lsa, pullik tarif kerak. |
 | Baza (D1) uzildi | Kod tuzatmaydi: cloudflarestatus.com ni ko'ring. Avval yozilgani yo'qolmaydi, navbatdagi xabarlar tiklangach ketadi. Kuting, qayta joylamang. |
