@@ -1,7 +1,8 @@
 import { LIMITS, clean, int } from "../shared/rules";
 import { DAY, dateOf, toTs } from "../shared/time";
 import type { MyPost, Op, Post, PostKind, PostStatus } from "../shared/types";
-import { ApiError, hub, isLimitError, nowSec, sender, type Env } from "./env";
+import { ApiError, hub, nowSec, sender, type Env } from "./env";
+import { report } from "./usage";
 
 /** Bazadagi e'lon, egasi va mashinasi bilan */
 export interface Row {
@@ -43,7 +44,7 @@ export async function publish(env: Env, rows: Row[]) {
     hub(env).apply(rows).catch(() => hub(env).apply(rows)), // bir marta qayta urinish; qolganini cron tenglaydi
     sender(env).kick(),
   ]);
-  if (live.status === "rejected" && !isLimitError(live.reason)) console.error("hub.apply", live.reason);
+  if (live.status === "rejected") await report(env, "hub.apply", live.reason);
 }
 
 export const loadRows = async (env: Env, ids: number[]) =>

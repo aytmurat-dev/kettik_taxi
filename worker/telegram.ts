@@ -11,7 +11,9 @@ export async function tg(env: Env, method: string, body: Record<string, unknown>
     const res = await fetch(`${env.TG_API ?? "https://api.telegram.org"}/bot${env.BOT_TOKEN}/${method}`, {
       method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(10_000),
     });
-    const j = (await res.json()) as { ok: boolean; result: { message_id: number }; error_code?: number; description?: string; parameters?: { retry_after?: number } };
+    const j = (await res.json().catch(() => null)) as { ok: boolean; result: { message_id: number }; error_code?: number; description?: string; parameters?: { retry_after?: number } } | null;
+    // Shlyuz xatosi (HTML 502): so'rov qabul qilinmagan. 200 bo'lib javobi buzilsa, xabar ketgan bo'lishi mumkin: 0
+    if (!j) return { ok: false, code: res.ok ? 0 : res.status, description: "not json" };
     if (j.ok) return { ok: true, result: j.result };
     return { ok: false, code: j.error_code ?? res.status, description: j.description ?? "", retryAfter: j.parameters?.retry_after };
   } catch (e) {
