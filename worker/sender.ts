@@ -6,7 +6,7 @@ import { askMessage, controlPost, expiredMessage, loadForBot } from "./render";
 import { message, tg, type TgResult } from "./telegram";
 import { isBroken, report, tight } from "./usage";
 
-const BATCH = 20; // bir ishga 50 ta tashqi so'rov chegarasidan ancha past
+const BATCH = 20; // bir ishga 50 ta tashqi so'rov va 50 ta baza buyrug'i: yozuvlar guruhlanadi, soni partiya kattaligiga bog'liq emas
 const PARALLEL = 5; // Workers bir vaqtda 6 ta ulanish ochadi: qolgani navbatda turib, ketmasdan vaqti tugaydi
 const GAP = 1000;
 const OPEN_JOB = "status = 'pending' AND not_before <= ?1 AND expires_at > ?1";
@@ -19,6 +19,7 @@ const gone = (r: TgResult) => !r.ok && (r.code === 403 || /chat not found|user i
 /** Odam xabarni o'zi o'chirgan yoki u eskirgan: kutilgan holat */
 const lost = (d: string) => /not found|can't be edited/i.test(d);
 const IDS = "id IN (SELECT value FROM json_each(?))";
+const BOT_OFF = `UPDATE users SET bot_ok = 0 WHERE ${IDS}`;
 const each = async <T>(list: T[], f: (x: T) => Promise<void>) => {
   const rest = [...list];
   await Promise.all(Array.from({ length: PARALLEL }, async () => { for (let x; (x = rest.shift()); ) await f(x); }));
@@ -104,47 +105,51 @@ export class Sender extends DurableObject<Env> {
   // ---------- E'lonning Telegramdagi nusxalari ----------
 
   private async mirrors(now: number): Promise<number> {
-    const db = this.env.DB, ROW = "WHERE post_id = ? AND chat_id = ?";
-    const take = (await db.prepare("SELECT post_id, chat_id, message_id FROM bot_messages WHERE want_rev > shown_rev AND next_at <= ? ORDER BY next_at LIMIT ?").bind(now, BATCH / 2).all<Mirror>()).results;
+    const take = (await this.env.DB.prepare("SELECT post_id, chat_id, message_id FROM bot_messages WHERE want_rev > shown_rev AND next_at <= ? ORDER BY next_at LIMIT ?").bind(now, BATCH / 2).all<Mirror>()).results;
     if (!take.length) return 0;
 
     const { rows, places } = await loadForBot(this.env, take.map((m) => m.post_id));
-    const key = (m: Mirror) => [m.post_id, m.chat_id] as const;
-    const w: Write[] = [], send: Mirror[] = [];
+    const send: Mirror[] = [], off: number[] = [], out: [post: number, chat: number, message: number | null, rev: number | null, next: number | null][] = [];
+    // `rev`: ko'rsatilgan holat, null: boshqa ko'rsatilmaydi. `next`: keyingi urinish vaqti
+    const put = (m: Mirror, id: number | null, rev: number | null, next: number | null = null) => { out.push([m.post_id, m.chat_id, id, rev, next]); };
     for (const m of take) {
       const r = rows.get(m.post_id);
       // -1: yuborilgan, lekin javobi yo'qolgan. Qayta yuborilmaydi, tugmasi bosilganda tiklanadi (bot.ts)
-      if (m.message_id === -1) w.push([`UPDATE bot_messages SET shown_rev = want_rev ${ROW} AND message_id = -1`, ...key(m)]);
-      else if (!r?.bot_ok || (m.message_id === null && (r.status === "closed" || r.expires_at <= now))) w.push([`UPDATE bot_messages SET shown_rev = want_rev ${ROW}`, ...key(m)]);
+      if (m.message_id === -1 || !r?.bot_ok || (m.message_id === null && (r.status === "closed" || r.expires_at <= now))) put(m, m.message_id, null);
       else send.push(m);
     }
     // Yangi xabar oldindan belgilanadi: ish o'rtada uzilsa ham ikkinchi nusxa ketmaydi
-    const mark = (m: Mirror, id: number | null): Write => [`UPDATE bot_messages SET message_id = ? ${ROW}`, id, ...key(m)];
     const fresh = send.filter((m) => m.message_id === null);
-    await this.save(fresh.map((m) => mark(m, -1)), fresh.map((m) => mark(m, null)));
+    const mark = (id: number | null): Write[] => (fresh.length ? [["UPDATE bot_messages SET message_id = ? WHERE (post_id, chat_id) IN (SELECT value ->> 0, value ->> 1 FROM json_each(?))", id, JSON.stringify(fresh.map((m) => [m.post_id, m.chat_id]))]] : []);
+    await this.save(mark(-1), mark(null));
 
     let sent = 0, created = 0;
     const bad: string[] = [];
     await each(send, async (m) => {
       const r = rows.get(m.post_id)!, isNew = m.message_id === null;
-      const done = (id: number | null) => w.push([`UPDATE bot_messages SET message_id = ?, shown_rev = max(shown_rev, ?) ${ROW}`, id, r.rev, ...key(m)]);
-      const later = (at: number) => w.push([`UPDATE bot_messages SET message_id = ?, next_at = ? ${ROW}`, m.message_id, at, ...key(m)]);
-      if (this.hold > now) return void later(this.hold); // Telegram kutishni so'radi: qolgani hali ketmagan
+      const done = (id: number | null) => put(m, id, r.rev);
+      const later = (at: number) => put(m, m.message_id, 0, at);
+      if (this.hold > now) return later(this.hold); // Telegram kutishni so'radi: qolgani hali ketmagan
       const body = message(m.chat_id, controlPost(this.env, r, places, now));
       const res = isNew ? await tg(this.env, "sendMessage", body)
         : await tg(this.env, "editMessageText", { ...body, message_id: m.message_id });
       sent++;
-      if (res.ok) { if (isNew) created++; return void done(isNew ? res.result.message_id : m.message_id); }
-      if (/message is not modified/i.test(res.description)) return void done(m.message_id);
+      if (res.ok) { if (isNew) created++; return done(isNew ? res.result.message_id : m.message_id); }
+      if (/message is not modified/i.test(res.description)) return done(m.message_id);
       if (res.code === 429) { const sec = res.retryAfter ?? 5; later(now + sec); return this.pause(sec); }
       // 5xx: Telegram xabarni qabul qilmagan. Tarmoq uzilishida yangi xabar qayta yuborilmaydi, tahrir esa xavfsiz.
-      if (res.code >= 500 || (res.code === 0 && !isNew)) return void later(now + 30);
-      if (res.code === 0) return void w.push([`UPDATE bot_messages SET shown_rev = want_rev ${ROW} AND message_id = -1`, ...key(m)]);
-      if (gone(res)) w.push(["UPDATE users SET bot_ok = 0 WHERE id = ?", m.chat_id]);
+      if (res.code >= 500 || (res.code === 0 && !isNew)) return later(now + 30);
+      if (res.code === 0) return put(m, -1, null);
+      if (gone(res)) off.push(m.chat_id);
       else if (!lost(res.description)) bad.push(`${res.code} ${res.description}`);
       // Rad etilgani aniq: yangi xabar "yuborilmagan" holatiga qaytadi. Tizim to'xtamaydi
-      w.push([`UPDATE bot_messages SET message_id = ?, shown_rev = want_rev ${ROW}`, m.message_id, ...key(m)]);
+      put(m, m.message_id, null);
     });
+    // -1 yozilguncha tugma bosilib, haqiqiy raqami topilgan bo'lsa (bot.ts), ustiga yozilmaydi
+    const w: Write[] = [[`UPDATE bot_messages SET message_id = j.m, shown_rev = coalesce(max(shown_rev, j.rev), want_rev), next_at = coalesce(j.next, next_at)
+      FROM (SELECT value ->> 0 AS p, value ->> 1 AS c, value ->> 2 AS m, value ->> 3 AS rev, value ->> 4 AS next FROM json_each(?)) j
+      WHERE post_id = j.p AND chat_id = j.c AND (j.m IS NOT -1 OR message_id = -1)`, JSON.stringify(out)]];
+    if (off.length) w.push([BOT_OFF, JSON.stringify(off)]);
     if (created) w.push(this.count(created, now));
     await this.save(w);
     if (bad.length) await report(this.env, "sender.mirror", bad[0]);
@@ -170,30 +175,31 @@ export class Sender extends DurableObject<Env> {
     const plan = data.map((d) => ({ j: d.j, m: text(d) })), send = plan.filter((x) => x.m);
     const list = (l: Job[]) => JSON.stringify(l.map((j) => j.id));
     const set = (status: string, l: Job[]): Write[] => (l.length ? [[`UPDATE outbox SET status = '${status}' WHERE ${IDS}`, list(l)]] : []);
-    // Navbatga faqat yuborilmagani aniq bo'lgan ish qaytadi
-    const back = (l: Job[], at: number): Write[] => (l.length ? [[`UPDATE outbox SET status = 'pending', not_before = ? WHERE ${IDS} AND status = 'sent'`, at, list(l)]] : []);
+    // Navbatga faqat yuborilmagani aniq bo'lgan ish qaytadi, har biri o'z vaqtida
+    const back = (l: [id: number, at: number][]): Write[] => (l.length ? [[`UPDATE outbox SET status = 'pending', not_before = j.at
+      FROM (SELECT value ->> 0 AS id, value ->> 1 AS at FROM json_each(?)) j WHERE outbox.id = j.id AND status = 'sent'`, JSON.stringify(l)]] : []);
     // Yuborishdan OLDIN "sent" qilinadi: hech kimga bir xil xabar ikki marta bormaydi.
     const ids = send.map((x) => x.j);
-    await this.save([[`UPDATE outbox SET status = 'sent', attempts = attempts + 1 WHERE ${IDS}`, list(ids)], ...set("dropped", plan.filter((x) => !x.m).map((x) => x.j))], back(ids, now));
+    await this.save([[`UPDATE outbox SET status = 'sent', attempts = attempts + 1 WHERE ${IDS}`, list(ids)], ...set("dropped", plan.filter((x) => !x.m).map((x) => x.j))], back(ids.map((x) => [x.id, now])));
 
-    const failed: Job[] = [], blocked: number[] = [], held: Job[] = [], bad: string[] = [], w: Write[] = [];
+    const failed: Job[] = [], blocked: number[] = [], held: Job[] = [], bad: string[] = [], again: [number, number][] = [];
     let sent = 0;
     await each(send, async ({ j, m }) => {
       if (this.hold > now) return void held.push(j);
       const res = await tg(this.env, "sendMessage", message(j.user_id, m!));
       sent++;
       if (res.ok) return;
-      if (res.code === 429) { w.push(...back([j], now + (res.retryAfter ?? 5))); return this.pause(res.retryAfter ?? 5); }
-      if (res.code >= 500 && j.attempts < 4) return void w.push(...back([j], now + 30 * 2 ** j.attempts));
+      if (res.code === 429) { again.push([j.id, now + (res.retryAfter ?? 5)]); return this.pause(res.retryAfter ?? 5); }
+      if (res.code >= 500 && j.attempts < 4) return void again.push([j.id, now + 30 * 2 ** j.attempts]);
       failed.push(j);
       if (gone(res)) blocked.push(j.user_id);
       else if (j.kind !== "text") bad.push(`${j.kind}: ${res.code} ${res.description}`);
       else console.error("send", j.kind, res.code, res.description); // ko'pi adminga boradigan xabarning o'zi: yana xabar qilinmaydi
     });
 
-    w.push(...set("failed", failed), ...back(held, this.hold));
+    const w = [...set("failed", failed), ...back([...again, ...held.map((j): [number, number] => [j.id, this.hold])])];
     if (sent) w.push(this.count(sent, now));
-    if (blocked.length) w.push([`UPDATE users SET bot_ok = 0 WHERE ${IDS}`, JSON.stringify(blocked)]);
+    if (blocked.length) w.push([BOT_OFF, JSON.stringify(blocked)]);
     await this.save(w);
     if (bad.length) await report(this.env, "sender.send", bad[0]);
     return jobs.length;

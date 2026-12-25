@@ -100,12 +100,12 @@ describe("baza yuborish paytida yiqilsa", () => {
     await env.DB.prepare("UPDATE outbox SET not_before = 0").run(); await wake(); await wake(); expect(asks()).toHaveLength(2);
   });
   it("boshqaruv xabarining raqami yo'qolmaydi: keyin tahrirlanadi, ikkinchisi ketmaydi", async () => {
-    await driver(1); await drain(); telegram.calls = []; await breakSender("SET message_id = ?, shown_rev = max"); const { post } = (await taxi(1)).data; await drain();
+    await driver(1); await drain(); telegram.calls = []; await breakSender("SET message_id = j.m"); const { post } = (await taxi(1)).data; await drain();
     await op(1, post.id, "take"); await wake();
     expect(posts()).toHaveLength(1); expect(telegram.of("editMessageText", 1).at(-1)!.body.text).toContain("3 orın qaldı");
   });
   it("kutib turgan yozuv baza hali tuzalmagan bo'lsa ham o'chib ketmaydi", async () => {
-    await driver(1); await drain(); telegram.calls = []; await breakSender("SET message_id = ?, shown_rev = max", 2); await taxi(1); await drain(); await wake();
+    await driver(1); await drain(); telegram.calls = []; await breakSender("SET message_id = j.m", 2); await taxi(1); await drain(); await wake();
     expect(await one("SELECT message_id FROM bot_messages")).toEqual({ message_id: -1 }); await wake(); expect((await one("SELECT message_id AS n FROM bot_messages")).n).toBeGreaterThan(0); expect(posts()).toHaveLength(1);
   });
   it("tuzalmaydigan yozuv navbatni to'xtatib qo'ymaydi", async () => {
@@ -124,6 +124,14 @@ describe("boshqaruv xabari", () => {
     expect(answer()).toBe("Bos orın: 2");
     expect(telegram.of("editMessageText", 1).at(-1)!.body).toMatchObject({ message_id: 77, text: expect.stringContaining("2 orın qaldı") });
     expect(posts()).toHaveLength(1);
+  });
+  it("javob kutilayotganda tugma bosilib raqami topilsa, u o'chib ketmaydi", async () => {
+    await driver(1); await drain();
+    vi.spyOn(globalThis, "fetch").mockImplementation((async (u: string, i: RequestInit) => {
+      if (!String(u).endsWith("/sendMessage")) return telegram.fetch(u, i);
+      await env.DB.prepare("UPDATE bot_messages SET message_id = 77, shown_rev = 0").run(); throw new Error("timeout");
+    }) as typeof fetch);
+    await taxi(1); await drain(); expect(await one("SELECT message_id FROM bot_messages")).toEqual({ message_id: 77 }); expect(telegram.of("editMessageText", 1).at(-1)!.body.message_id).toBe(77);
   });
   it("so'rov xabarining raqami boshqaruv xabariniki deb olinmaydi", async () => {
     await driver(1); const { post } = (await taxi(1)).data; await drain(); await env.DB.prepare("UPDATE bot_messages SET message_id = -1").run();
