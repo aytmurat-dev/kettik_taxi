@@ -1,9 +1,11 @@
 // Boshqa testlar yurgizmaydigan yo'llar: tekshiruv manzili, cron kirishi, noto'g'ri so'rovlar, admin sozlamalari, so'rov xabari
+import { runInDurableObject } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
 import { tick } from "../worker/cron";
-import { nowSec } from "../worker/env";
+import { nowSec, sender } from "../worker/env";
 import worker from "../worker/index";
+import type { Sender } from "../worker/sender";
 import { ADMIN, admin, api, boot, clock, drain, driver, initData, need, op, passenger, press, request, stops, taxi, telegram } from "./helpers";
 
 beforeEach(async () => { await admin(); await stops(); });
@@ -78,7 +80,8 @@ describe("noto'g'ri so'rovlar rad etiladi va hech narsani o'zgartirmaydi", () =>
     expect((await request(new Request("https://x/bot/yoq"))).status).toBe(404);
     await driver(1); const { post } = (await taxi(1)).data; await drain(); telegram.calls.length = 0;
     for (const d of ["steal:1:1", `take:x:${post.rev}`, "take"]) expect((await press(1, d)).status).toBe(200);
-    expect(telegram.calls.map((c) => c.method)).toEqual(Array(3).fill("answerCallbackQuery")); expect((await boot(1)).mine[0].free).toBe(4);
+    expect(telegram.calls.map((c) => [c.method, c.body.text])).toEqual(Array(3).fill(["answerCallbackQuery", undefined])); // jim javob, e'lon haqida gap yo'q
+    expect((await boot(1)).mine[0].free).toBe(4);
   });
   it("user maydoni buzuq initData", async () => {
     const good = new URLSearchParams(await initData(1)); good.set("user", "{");
@@ -121,6 +124,14 @@ describe("bot xabarlari", () => {
     const m = telegram.of("sendMessage", 2).at(-1)!.body, data = m.reply_markup.inline_keyboard.flat().map((b: { callback_data: string }) => b.callback_data);
     expect(m.text).toMatch(/^⏳ Taksi ele kerek pe\?/); expect(data).toEqual([`extend:${post.id}:${post.exp}`, `found:${post.id}:${post.rev}`, `close:${post.id}:${post.rev}`]);
     await press(2, data[1]); expect((await boot(2)).mine).toEqual([]);
+  });
+  it("navbat obyekti yiqilsa admin xabar oladi va bir daqiqadan keyin qayta uriniladi", async () => {
+    await runInDurableObject(sender(env), async (o: Sender, s) => {
+      (o as unknown as { mirrors: () => Promise<number> }).mirrors = async () => { throw new Error("navbat buzildi"); };
+      await o.alarm(); expect((await s.storage.getAlarm())! - Date.now()).toBeGreaterThan(50_000);
+      delete (o as unknown as { mirrors?: unknown }).mirrors; await s.storage.setAlarm(Date.now());
+    });
+    await drain(); expect(telegram.of("sendMessage", ADMIN).map((c) => c.body.text)).toEqual([expect.stringMatching(/: sender\nnavbat buzildi/)]);
   });
   it("Telegram \"o'zgarmagan\" desa, xabar yangilangan hisoblanadi va qayta urinilmaydi", async () => {
     await driver(1); const { post } = (await taxi(1)).data; await drain();
