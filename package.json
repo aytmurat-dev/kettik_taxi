@@ -8,7 +8,7 @@
   "scripts": {
     "build": "vite build",
     "dev": "vite build && wrangler dev --test-scheduled",
-    "typecheck": "tsc -p tsconfig.worker.json && tsc -p tsconfig.app.json",
+    "typecheck": "tsc -p tsconfig.worker.json && tsc -p tsconfig.app.json && tsc -p tsconfig.scripts.json",
     "test": "vitest run",
     "size": "node scripts/size.mjs",
     "check": "npm run typecheck && npm run build && npm run size && npm test",
@@ -19,8 +19,12 @@
     "db:local": "wrangler d1 migrations apply DB --local",
     "db:staging": "wrangler d1 migrations apply DB --remote --env staging",
     "db:production": "wrangler d1 migrations apply DB --remote --env production",
-    "deploy:staging": "vite build && npm run db:staging && wrangler deploy --env staging",
-    "deploy:production": "vite build && npm run db:production && wrangler deploy --env production"
+    "release:staging": "node scripts/release.mjs check staging && npm run db:staging && wrangler deploy --env staging",
+    "release:production": "node scripts/release.mjs check production && npm run db:production && wrangler deploy --env production",
+    "deploy:staging": "npm run build && npm run release:staging",
+    "deploy:production": "npm run build && npm run release:production",
+    "health:staging": "node scripts/release.mjs health staging",
+    "health:production": "node scripts/release.mjs health production"
   },
   "dependencies": {
     "grammy": "^1.48.0",

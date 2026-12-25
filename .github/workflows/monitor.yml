@@ -1,0 +1,17 @@
+name: Kuzatuv
+# Bot, cron yoki baza butunlay to'xtasa, xizmatning o'zi xabar bera olmaydi. Bu tekshiruv tashqarida turadi:
+# yiqilsa, GitHub email yuboradi. MONITOR_URL o'zgaruvchisi kiritilmaguncha ishlamaydi (README, «Kuzatuv»).
+on:
+  schedule:
+    - cron: "13,43 * * * *"
+  workflow_dispatch:
+permissions: {}
+jobs:
+  health:
+    if: vars.MONITOR_URL != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: curl -fsS -o /dev/null --max-time 20 --retry 4 --retry-delay 20 --retry-all-errors "$MONITOR_URL/api/health?full"
+        env:
+          MONITOR_URL: ${{ vars.MONITOR_URL }}

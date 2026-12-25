@@ -4,13 +4,34 @@ import { api, type Ctx } from "./api";
 import { sameSecret } from "./auth";
 import { handleWebhook, setupBot } from "./bot";
 import { scheduled } from "./cron";
-import { ApiError, errMsg, isLimitError, type Env } from "./env";
+import { ApiError, adminIds, errMsg, isLimitError, nowSec, type Env } from "./env";
 import { report } from "./usage";
 
 export { Hub } from "./hub";
 export { Sender } from "./sender";
 
 const app = new Hono<Ctx>();
+/**
+ * Joylagandan keyingi tekshiruv va tashqi kuzatuvchi uchun, kirishsiz. Javob faqat ha yoki yo'q, sababi aytilmaydi.
+ * `?full`: soatlik bot tekshiruvi (checkBot) ham yangi va xatosiz. Cron yoki bot butunlay to'xtasa, buni ichkaridan aytib bo'lmaydi.
+ */
+app.get("/api/health", async (c) => {
+  let ok = !!c.env.BOT_TOKEN && !!c.env.WEBHOOK_SECRET;
+  try {
+    const r = await c.env.DB.prepare("SELECT key, value FROM settings WHERE key IN ('duration', 'bot')").all<{ key: string; value: string }>();
+    const v = Object.fromEntries(r.results.map((x) => [x.key, x.value]));
+    ok &&= !!v.duration;
+    if (c.req.query("full") !== undefined) {
+      const bot = JSON.parse(v.bot ?? "{}") as { at?: number; err?: string | null };
+      // Telegramning o'zi bir lahza javob bermagani hisobga olinmaydi
+      ok &&= !!adminIds(c.env).length && (bot.at ?? 0) > nowSec() - 9000 && (!bot.err || /^Telegram (0|5\d\d) /.test(bot.err));
+    }
+  } catch (e) {
+    ok = false;
+    c.executionCtx.waitUntil(report(c.env, "health", e));
+  }
+  return c.json({ ok }, ok ? 200 : 503, { "cache-control": "no-store" });
+});
 app.route("/api", api);
 
 app.post("/bot/webhook", async (c) => {
