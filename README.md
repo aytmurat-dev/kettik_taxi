@@ -1,10 +1,13 @@
 # Kettik
 
-Tumanlararo taksilarning bitta jonli ro'yxati, Telegram mini app. Bepul va notijorat.
+Tumanlararo taksilarning bitta jonli ro'yxati, Telegram mini app. Foydalanuvchilar uchun bepul, notijorat.
+
+Kod litsenziyasi hali tanlanmagan (`LICENSE` fayli yo'q): u qo'shilmaguncha hamma huquq muallifda, koddan foydalanish uchun ruxsat so'rang.
 
 - Reja va bajarilgan ishlar: [docs/REJA.md](docs/REJA.md)
 - Barcha matnlar ikki alifboda: [docs/matnlar.md](docs/matnlar.md)
 - Haydovchi va yo'lovchi uchun qo'llanma matni: [docs/qollanma.md](docs/qollanma.md)
+- Qanday ma'lumot qancha saqlanadi (maxfiylik siyosati uchun qoralama, tasdiqlanmagan): [docs/maxfiylik.md](docs/maxfiylik.md)
 
 ## Papkalar
 
@@ -14,7 +17,7 @@ Tumanlararo taksilarning bitta jonli ro'yxati, Telegram mini app. Bepul va notij
 | `worker/` | Server: `api.ts`, `bot.ts`, `hub.ts` (jonli ro'yxat), `sender.ts` (xabar navbati), `cron.ts`, `admin.ts`, `usage.ts` |
 | `app/` | Mini app (Preact) |
 | `migrations/` | D1 baza jadvallari. Yangisi: `npx wrangler d1 migrations create DB <nom>`. Kompozit kalitli jadval `WITHOUT ROWID` bilan yaratiladi (yozish limiti uchun) |
-| `test/`, `scripts/` | Testlar, brauzer va yuklama sinovi, QR kod |
+| `test/`, `scripts/` | Testlar, brauzer va yuklama sinovi, joylash tekshiruvi (`release.mjs`), QR kod |
 
 ## Kompyuterda ishlatish
 
@@ -27,7 +30,19 @@ npm run e2e      # ikki "telefon"da asosiy yo'l (birinchi marta: npx playwright 
 npm run load     # 200 ta jonli ulanish
 ```
 
-`e2e` va `load` soxta Telegram bilan, faqat kompyuterning o'zida ishlaydi va hech qanday limitni sarflamaydi.
+`e2e` va `load` soxta Telegram bilan, faqat kompyuterning o'zida ishlaydi va hech qanday limitni sarflamaydi. Port har safar bo'shlaridan tanlanadi. `npm run e2e -- shots` har qadamning rasmini `shots/` ga saqlaydi.
+
+Serverni qo'lda ochib ko'rish:
+
+```sh
+cp .dev.vars.example .dev.vars   # sinov qiymatlari, haqiqiy token kerak emas
+npm run db:local                 # jadvallar: birinchi marta va yangi migratsiyadan keyin
+npm run dev                      # http://localhost:8787
+```
+
+Brauzerda faqat «Telegram arqalı ashıń» sahifasi chiqadi, bu xato emas: kirish uchun Telegram imzosi kerak. Ekranlarni kompyuterda `e2e` rasmlaridan, haqiqiy botda esa sinov muhitidan ko'ring.
+
+Paketni yangilash: `npm install <paket>@<versiya>`, keyin `npm run check` va `npm run e2e`. (`npm update` npm 10 da «edgesOut» xatosi bilan to'xtashi mumkin.)
 
 ## Ishga tushirish
 
@@ -40,7 +55,15 @@ Avval sinov (`staging`), keyin xuddi shu qadamlar asosiy muhit (`production`) uc
    npx wrangler d1 create kettik-staging --location eeur
    npx wrangler d1 create kettik --location eeur
    ```
-3. **`wrangler.jsonc`.** `STAGING_...`, `PRODUCTION_...` va `SUBDOMAIN` so'zlarini haqiqiysiga almashtiring: `database_id`, `BOT_USERNAME` (@ belgisisiz), `APP_URL`. Admin ID'larini bu faylga yozmang: repo ochiq.
+3. **`wrangler.jsonc`.** Fayldagi sinov muhiti qiymatlari (bot, baza, manzil) shu loyiha muallifiniki, o'z hisobingizda ular ishlamaydi. `env.staging` va `env.production` ichida uchtadan qiymatni almashtiring:
+
+   | Maydon | Qayerdan olinadi |
+   | --- | --- |
+   | `database_id` | 2-qadamdagi `d1 create` javobi. Har muhitniki o'z bazasi |
+   | `BOT_USERNAME` | BotFather, @ belgisisiz |
+   | `APP_URL` | `https://<name>.<subdomen>.workers.dev`, oxirida / yo'q. `name` faylda tayyor, subdomen: Cloudflare → Workers & Pages. BotFather'dagi manzil ham shu |
+
+   To'rtinchisi, `ADMIN_IDS`, maxfiy kalit bo'lib kiritiladi (5-qadam), bu faylga yozmang: repo ochiq. To'ldirilmagan yoki xato qiymat bo'lsa, joylash bazaga tegmasdan to'xtaydi.
 4. **Joylash.** `npm run deploy:staging`
 5. **Maxfiy kalitlar.** Ularni chatga ham, faylga ham yozmang, buyruq o'zi so'raydi:
    ```sh
@@ -55,26 +78,112 @@ Avval sinov (`staging`), keyin xuddi shu qadamlar asosiy muhit (`production`) uc
    read -rs KEY   # SETUP_KEY, u kiritilmagan bo'lsa WEBHOOK_SECRET; ekranda ko'rinmaydi
    printf 'x-setup-key: %s' "$KEY" | curl -X POST <APP_URL>/bot/setup -H @-; unset KEY
    ```
-   Shunda kalit buyruqlar tarixida ham, jarayonlar ro'yxatida ham qolmaydi.
+   Shunda kalit buyruqlar tarixida ham, jarayonlar ro'yxatida ham qolmaydi. Oxirida tekshiring: `npm run health:staging`. U baza va kalitlar joyidaligini ko'radi, 5-qadamgacha «XATO» deyishi tabiiy.
 7. **Bekatlar.** Botni oching, ro'yxatdan o'ting: Profil → Admin bólimi → Rayonlar hám bándirgiler. Tumanlar bazada tayyor, bekatlar bo'sh.
 8. **Limit nazorati.** Cloudflare'da Account Analytics: Read ruxsatli token oching va `CF_API_TOKEN`, `CF_ACCOUNT_ID` nomlari bilan 5-qadamdagidek qo'shing. Usiz 70% va 90% ogohlantirishlari ishlamaydi.
 
 ### GitHub orqali avtomatik joylash
 
-Repozitoriy sozlamalarida `CLOUDFLARE_API_TOKEN` va `CLOUDFLARE_ACCOUNT_ID` sirlarini hamda `DEPLOY_STAGING` = `true` o'zgaruvchisini qo'shing. Shundan keyin `main`ga tushgan kod testlardan o'tsa, sinov muhitiga o'zi joylanadi. Asosiy muhit faqat qo'lda: Actions → «Asosiy muhitga joylash».
+Settings → Environments bo'limida ikkita muhit oching va kalitlarni repo darajasida emas, har birining o'zida saqlang: `CLOUDFLARE_API_TOKEN` va `CLOUDFLARE_ACCOUNT_ID`.
+
+| Muhit | Qo'shimcha himoya |
+| --- | --- |
+| `staging` | Deployment branches: faqat `main` |
+| `production` | Deployment branches: faqat `main`; Required reviewers: kamida bir kishi |
+
+Ikki muhitga **alohida** token oching (My Profile → API Tokens: Workers Scripts Edit, D1 Edit; IP yoki muddat chegarasi bilan). Bitta Cloudflare hisobidagi token hisobning hamma Worker'i va bazasiga yetadi, to'liq ajratish uchun production alohida hisobda bo'lsin: shunda kunlik limit ham alohida. Repo darajasidagi eski kalitlar ham ishlayveradi, lekin ularni istalgan branch'dagi workflow o'qiy oladi: muhitlarga ko'chirgach o'chiring.
+
+Keyin Settings → Secrets and variables → Actions → Variables (repo darajasida) da `DEPLOY_STAGING` = `true`. Shundan keyin `main`ga tushgan kod testlardan va brauzer sinovidan o'tsa, sinov muhitiga o'zi joylanadi va `/api/health` tekshiriladi. Asosiy muhit faqat qo'lda: Actions → «Asosiy muhitga joylash»; undan oldin ham xuddi shu sinovlar qaytadan o'tadi.
+
+`main` himoyasi: Settings → Rules da `check` va `e2e` ni majburiy qiling. Settings → Code security da secret scanning va push protection'ni yoqing.
+
+### Kuzatuv
+
+Xatolar va limit haqida bot adminlarga o'zi yozadi. Lekin bot, cron yoki bazaning o'zi to'xtasa, xabar beradigan narsa qolmaydi, shuning uchun tashqi tekshiruv kerak:
+
+- `GET /api/health`: 200 `{"ok":true}` yoki 503 `{"ok":false}`. Baza va kalitlarni tekshiradi.
+- `GET /api/health?full`: yana cron oxirgi 2,5 soatda ishlagani, webhook joyidaligi va admin kiritilgani. Joylagandan keyin birinchi 5-daqiqagacha (masalan, 14:05) 503 berishi mumkin.
+
+`MONITOR_URL` repo o'zgaruvchisiga production `APP_URL` ni yozsangiz, `monitor.yml` buni yarim soatda bir tekshiradi va yiqilsa GitHub email yuboradi. GitHub jadvali kechikishi mumkin, repo 60 kun jim tursa to'xtaydi. Tezroq xabar kerak bo'lsa, istalgan bepul monitorda `<APP_URL>/api/health?full` ni 5 daqiqada bir tekshirtiring (kuniga 288 so'rov). Cloudflare → Notifications da Workers va D1 ogohlantirishlarini ham email'ga yoqing.
 
 ### Hududni tanlash
 
-Nukusdan turib admin hisobi bilan `/api/admin/latency` so'rovi baza (`d1`) va jonli obyekt (`hub`) javob vaqtini millisekundda beradi. Baza hududi yaratilganda tanlanadi (`--location weur`, `eeur`, `apac`), obyektniki `DO_HINT` bilan. Ikkalasi bir joyda bo'lsin. Obyekt hududi birinchi ishga tushganda belgilanadi va keyin o'zgarmaydi, shuning uchun sinovni birinchi foydalanuvchidan oldin o'tkazing.
+Baza hududi yaratilganda tanlanadi (`--location weur`, `eeur`, `apac`), jonli obyektniki `DO_HINT` bilan. Ikkalasi bir joyda bo'lsin. Obyekt hududi birinchi ishga tushganda belgilanadi va keyin o'zgarmaydi, shuning uchun sinovni birinchi foydalanuvchidan oldin o'tkazing.
+
+Nukusdagi internetda, admin hisobi bilan Telegram Web'da (brauzer) ilovani oching. F12 → Console, yuqoridagi ro'yxatdan ilovaning oynasini (`APP_URL`) tanlang va 3–5 marta bajaring. Kirish ma'lumotini nusxalash shart emas:
+
+```js
+fetch("/api/admin/latency", { headers: { authorization: "tma " + Telegram.WebApp.initData } }).then((r) => r.json()).then(console.log)
+```
+
+Javob: `d1` (baza) va `hub` (jonli obyekt), millisekundda. Biri ikkinchisidan ancha katta bo'lsa, hududlar mos emas: baza hali bo'sh paytda uni boshqa `--location` bilan qayta yarating va `DO_HINT` ni moslang.
+
+### Migratsiya yozish
+
+Migratsiya koddan **oldin** yuradi, `wrangler rollback` esa uni qaytarmaydi. Demak, har migratsiyadan keyin eski kod ham ishlashi kerak:
+
+1. Ustun yoki jadval **qo'shiladi** va yangi kod joylanadi.
+2. O'chirish yoki qayta nomlash faqat **keyingi** versiyada, joylangan kod uni ishlatmay qo'ygach. Test (`test/coverage.test.ts`) `DROP` va `RENAME` bor yangi faylni to'xtatadi: tartibga amal qilinganini tekshirib, fayl nomini ro'yxatga qo'shing.
 
 ## Muammo chiqsa
 
+Buyruqlar asosiy muhit uchun; sinovda `production` o'rniga `staging`, `kettik` o'rniga `kettik-staging`.
+
 | Holat | Nima qilinadi |
 | --- | --- |
-| Yangi versiya buzuq | `npx wrangler rollback --env production`. Baza o'zgarmaydi, shuning uchun migratsiyalar eski kodni buzmaydigan bo'lsin. |
-| Bazani orqaga qaytarish | `npx wrangler d1 time-travel info kettik --env production`, keyin `npx wrangler d1 time-travel restore kettik --timestamp=<vaqt> --env production`. Bepul tarifda 7 kun. Oldin sinov bazasida mashq qiling. |
+| Yangi versiya buzuq | `npx wrangler rollback --env production`, keyin `npm run health:production`. Baza o'zgarmaydi (yuqorida, «Migratsiya yozish»). Bitta istisno: `0005` dan oldingi versiyalarga qaytib bo'lmaydi. |
+| Joylash yarmida yiqildi | Migratsiya o'tib, kod joylanmagan bo'lsa, eski kod yangi bazada ishlayveradi. Sababini tuzatib, joylashni qaytaring: o'tgan migratsiya ikkinchi marta yurmaydi. Migratsiyaning o'zi yiqilsa, o'sha fayl to'liq bekor bo'ladi. |
+| Bazani orqaga qaytarish | Pastdagi «Bazani tiklash». |
 | Xatolarni ko'rish | `npx wrangler tail --env production`. Adminlarga ham Telegram orqali keladi. |
-| Bot javob bermayapti | 6-qadamni qaytaring. |
+| Bot javob bermayapti | `npm run health:production`, keyin 6-qadamni qaytaring. |
+| Kunlik limit tugadi | Xizmat 05:00 da o'zi tiklanadi, ilova saqlangan ro'yxatni ko'rsatib turadi. Keyin admin bo'limida (yoki Cloudflare panelida) qaysi ko'rsatkich o'sganini ko'ring. Bir odamdan kelsa, bloklang; oddiy o'sish bo'lsa, pullik tarif kerak. |
+| Baza (D1) uzildi | Kod tuzatmaydi: cloudflarestatus.com ni ko'ring. Avval yozilgani yo'qolmaydi, navbatdagi xabarlar tiklangach ketadi. Kuting, qayta joylamang. |
+| Bot tokeni oshkor bo'ldi | BotFather → `/revoke`, `npx wrangler secret put BOT_TOKEN --env production`, 6-qadam. Hamma foydalanuvchi ilovani qayta ochishi kerak bo'ladi. |
+| `WEBHOOK_SECRET` oshkor bo'ldi | Yangisini `secret put` bilan kiriting va **darhol** 6-qadamni bajaring: oraliqda Telegram xabarlari rad etiladi, keyin Telegram ularni qayta yuboradi. |
+| Cloudflare tokeni oshkor bo'ldi | Cloudflare → API Tokens → Roll, yangisini GitHub muhitiga yozing. `npx wrangler deployments list --env production` da begona joylash yo'qligini ko'ring. |
+| Admin qo'shish yoki olib tashlash | `npx wrangler secret put ADMIN_IDS --env production`: **to'liq** ro'yxat, eskisining o'rniga yoziladi. Yangi admin botga `/start` bossin, aks holda ogohlantirishlar unga bormaydi. |
+| Soxta e'lonlar, qo'pollik | Admin bólimi → Shaǵımlar yoki Paydalanıwshılar → Bloklaw. Xato bloklangan bo'lsa: Bloklanǵanlar. |
+| Bloklangan odam ma'lumotini o'chirishni so'radi | Ilova unga ochilmaydi, shuning uchun qo'lda: pastdagi «Hisobni qo'lda o'chirish». Blokdagi Telegram ID va raqam qoladi. |
+
+### Bazani tiklash
+
+Bepul tarifda oxirgi 7 kunning istalgan daqiqasiga qaytish mumkin. **Tiklangan vaqtdan keyingi hamma yozuv yo'qoladi**, shuning uchun avval bitta e'lon yoki bekatni qo'lda tuzatib bo'lmasligiga ishonch hosil qiling. Birinchi marta sinov muhitida mashq qiling: bu tartib haqiqiy bazada hali sinalmagan.
+
+1. Hozirgi holatni yozib oling, xato bo'lsa shunga qaytiladi: `npx wrangler d1 time-travel info kettik --env production`
+2. Kim bloklangani va hozir qaysi hisoblar borligini saqlab qo'ying: tiklash oraliqdagi bloklarni bekor qiladi, o'chirilgan hisoblarni esa qaytaradi:
+   ```sh
+   npx wrangler d1 execute DB --env production --remote --command "SELECT value FROM blocks; SELECT id FROM users WHERE deleted_at IS NULL"
+   ```
+3. `npx wrangler d1 time-travel restore kettik --timestamp=<vaqt, masalan 2026-12-25T09:30:00Z> --env production`
+4. Eski xabarlar ikkinchi marta ketmasin va ilovalar bekatlarni qayta yuklasin:
+   ```sh
+   npx wrangler d1 execute DB --env production --remote --command "UPDATE outbox SET status = 'dropped' WHERE status = 'pending'; UPDATE settings SET value = CAST(value AS INTEGER) + 1000 WHERE key = 'places_v'"
+   ```
+5. Joylashni qaytaring (`npm run deploy:production`): undan keyingi migratsiyalar ham qayta yuradi. Jonli ro'yxat ko'pi bilan 10 daqiqada bazaga tenglashadi.
+6. 2-qadamdagi bloklarni admin bo'limidan qayta qo'ying. Bazada bor, lekin 2-qadam ro'yxatida yo'q hisoblarni egalari o'chirgan edi: ularni qo'lda o'chiring.
+
+### Hisobni qo'lda o'chirish
+
+`<ID>` o'rniga Telegram ID (bir nechta bo'lsa, vergul bilan). Ma'lumot darhol tozalanadi, qatorning o'zi bir kundan keyin yo'qoladi:
+
+```sh
+npx wrangler d1 execute DB --env production --remote --command "UPDATE posts SET status = 'closed', rev = rev + 1, note = '' WHERE owner_id IN (<ID>); DELETE FROM vehicles WHERE user_id IN (<ID>); UPDATE users SET name = '', phone = NULL, phone_kept = NULL, role = NULL, alphabet = NULL, last_from = NULL, last_to = NULL, deleted_at = unixepoch() WHERE id IN (<ID>)"
+```
+
+### 7 kundan uzoq nusxa
+
+Haftada bir marta, tunda (nusxa olinayotganda baza so'rovlarga javob bermay turishi mumkin):
+
+```sh
+mkdir -p backup
+npx wrangler d1 export DB --env production --remote --no-data --output backup/1-jadvallar.sql
+npx wrangler d1 export DB --env production --remote --no-schema --output backup/2-malumot.sql
+tar c -C backup 1-jadvallar.sql 2-malumot.sql | gpg -c -o "backup/kettik-$(date +%F).tar.gpg" && rm backup/*.sql
+```
+
+Ikki fayl, chunki bitta to'liq fayl qaytadan yuklanmaydi: jadvallar alifbo tartibida yoziladi va `vehicles`, `posts` bog'langan `users` dan oldin keladi. Ichida telefon raqamlari bor: repoga, chatga va GitHub artifact'iga qo'ymang (`backup/` git'ga tushmaydi), parolni alohida saqlang, 90 kundan eskisini o'chiring.
+
+Tiklash: `gpg -d <fayl> | tar x -C backup`, `d1 create` bilan yangi baza, `database_id` ni almashtirish, keyin **joylashdan oldin** tartib bilan `npx wrangler d1 execute DB --env production --remote --file backup/1-jadvallar.sql`, so'ng `2-malumot.sql`, oxirida «Bazani tiklash»ning 4–6-qadamlari.
 
 ## Muhim qarorlar
 
@@ -84,7 +193,10 @@ Nukusdan turib admin hisobi bilan `/api/admin/latency` so'rovi baza (`d1`) va jo
 - **Blok:** Telegram ID muddatsiz, telefon raqami 180 kunga (SIM boshqaga o'tishi mumkin). Har birini admin bo'limidagi «Bloklanǵanlar»dan alohida yechish mumkin.
 - **Hisob o'chirilsa,** ma'lumotlar bir kunda yo'qoladi. Ko'rilmagan shikoyati bo'lsa, raqam va shikoyat admin ko'rguncha, ko'pi bilan 30 kun saqlanadi.
 - **Admin bo'limi** ilova ochilganidan 2 soat keyin qayta kirishni so'raydi. Kimning raqami qidirilgani jurnalga yoziladi.
-- **Muddatni sinash:** admin sozlamalarida 3 va 1 daqiqa qo'yib ko'rish mumkin.
+- **Muddatni sinash:** admin ekranida eng kami 30 va 5 daqiqa. Sinov muhitida 3 va 1 daqiqa SQL bilan qo'yiladi, tugagach xuddi shu buyruq bilan `90` va `15` qaytariladi:
+  ```sh
+  npx wrangler d1 execute DB --env staging --remote --command "UPDATE settings SET value = '3' WHERE key = 'duration'; UPDATE settings SET value = '1' WHERE key = 'warn'"
+  ```
 - **Xabar takrorlanmasligi:** xabar yuborilishidan oldin «yuborildi» deb belgilanadi. Server aynan shu lahzada o'chib qolsa, bitta xabar yo'qolishi mumkin, lekin ikki marta bormaydi.
 - **Raqam boshqa hisobga o'tsa:** Telegram tasdiqlagan yangi egasi oladi, eski hisobdagi e'lon yopiladi.
 - **Rol almashsa:** eski roldagi ochiq e'lonlar yopiladi.

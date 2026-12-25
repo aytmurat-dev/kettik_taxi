@@ -369,7 +369,9 @@ D1 bepul tarifda [kuniga 5 million qator o’qish va 100 000 qator yozish](https
 - [ ] Asosiy bot, baza va maxfiy kalitlarni sozlash
 - [x] Xatolar haqida adminga Telegram orqali ogohlantirish
 - [ ] Bazani tiklashni bir marta amalda sinash: bepul tarifda [7 kun](https://developers.cloudflare.com/d1/platform/limits/) orqaga qaytarish mumkin
-- [x] Oldingi versiyaga qaytish tartibini yozib qo’yish
+- [x] Oldingi versiyaga qaytish va bazani tiklash tartibini yozib qo’yish (README)
+- [x] Joylashdan oldin sozlamalar, keyin `/api/health` tekshiriladi; asosiy muhitga joylash brauzer sinovidan o’tgan kod bilan
+- [ ] Tashqi kuzatuvni yoqish: `MONITOR_URL` (README, «Kuzatuv»)
 
 ### Stage 6.3. Yopiq sinov
 
@@ -397,13 +399,14 @@ D1 bepul tarifda [kuniga 5 million qator o’qish va 100 000 qator yozish](https
 | Soxta haydovchi (tasdiq yo’q) | Telegram tasdiqlagan raqam, shikoyat, blok |
 | Yo’lovchi raqami begonaga tushadi | Raqam faqat haydovchiga, so’ralganda va cheklov bilan |
 | Bepul tarif chegarasi tugaydi | Sarfni kuzatish, xabarnomalarni kamaytirish, yangi tuman yoqmaslik |
-| Yo’lovchi tashish va shaxsiy ma’lumot bo’yicha qonun talablari | Ochiq ishga tushirishdan oldin yurist bilan tekshirish |
+| Yo’lovchi tashish va shaxsiy ma’lumot bo’yicha qonun talablari | Ochiq ishga tushirishdan oldin yurist bilan tekshirish (faktlar: docs/maxfiylik.md, qoralama) |
 
 ## Hal qilinadigan savollar
 
 - [ ] Bot nomi: Kettik (Кеттик). Username bo’shligi BotFather’da tekshiriladi.
 - [ ] Nókis va Kegeylidagi aniq bekatlar qaysilar?
 - [ ] Admin kimlar bo’ladi?
+- [ ] Kod litsenziyasi: `LICENSE` fayli
 - [x] Yo’lovchi raqami faqat haydovchilarga ko’rinishi ma’qulmi? Ha, tasdiqlandi (2026-12-23).
 - [x] Aniq soatli e’londa 1,5 soat jo’nash vaqtidan hisoblanishi ma’qulmi? Ha, tasdiqlandi (2026-12-23).
 

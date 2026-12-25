@@ -4,3 +4,6 @@ WEBHOOK_SECRET=local-secret
 ADMIN_IDS=1000
 # Ixtiyoriy: /bot/setup uchun alohida kalit. Bo'lmasa, WEBHOOK_SECRET ishlaydi
 # SETUP_KEY=local-setup
+# Ixtiyoriy: limit statistikasi (admin bo'limidagi foizlar). Kompyuterda kerak emas
+# CF_ACCOUNT_ID=
+# CF_API_TOKEN=
