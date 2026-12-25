@@ -42,6 +42,7 @@ const pickPlace = async (p, which, d, stop, done = "Tayın") => {
 const seats = (p, n) => p.page.getByRole("img", { name: `${n} orın bos` });
 const nav = (p, n) => p.page.getByRole("navigation").getByRole("button", { name: n }).click();
 const share = "Nomerdi jiberiw";
+const hide = (page, on) => page.evaluate((h) => { Object.defineProperty(document, "hidden", { value: h, configurable: true }); document.dispatchEvent(new Event("visibilitychange")); }, on);
 
 try {
   await s.api(ADMIN, "GET", "/boot");
@@ -109,19 +110,42 @@ try {
   const x = await phone(e, { live: false }); await seats(x, 1).waitFor(); await nav(x, "Daǵazam"); await x.btn("Uzaytıw").click(); await x.page.getByText("ǵa shekem uzaytıldı").waitFor(); await x.btn("Uzaytıw").waitFor({ state: "detached" }); await x.shot("16b-uzaytirildi");
   assert.ok((await s.api(e, "GET", "/boot")).data.mine[0].exp - ad.exp > 3000);
   await x.cut(); await x.page.getByText("Jańalanbay atır").waitFor(); await x.page.route("**/api/**", (r) => r.abort());
-  await nav(x, "Taksiler"); await x.btn("Filtr").click(); await x.page.getByRole("dialog").getByRole("button", { name: /^Qay jerge/ }).click(); await radio(x.page, "Kegeyli").click(); await x.btn("Tayın").click(); await x.btn("Taksilerdi kóriw").or(x.btn("Kórsetiw: 1 taksi")).click(); await seats(x, 1).waitFor();
+  await nav(x, "Taksiler"); await x.btn("Filtr").click(); await x.page.getByRole("dialog").getByRole("button", { name: /^Qay jerge/ }).click(); await radio(x.page, "Qálegen jer").first().click(); /* kengroq filtr: telefondagi ro'yxat uni to'liq qoplamaydi, lekin baribir turadi */ await x.btn("Tayın").click(); await x.btn("Taksilerdi kóriw").or(x.btn("Kórsetiw: 1 taksi")).click(); await seats(x, 1).waitFor();
   await s.api(e, "POST", `/posts/${ad.id}/op`, { op: "close", key: crypto.randomUUID() }); await set(90, 15);
   await x.page.unroute("**/api/**"); await sleep(5000); assert.ok(x.tried() <= 4, `${x.tried()} marta ulanishga urindi`); // ulanib darhol yopilsa ham oralig'i uzayib boradi
   // Server bekatlarni bermasa (juda tez-tez ochilgan) va telefonda nusxasi yo'q bo'lsa, kirish ekranida qotib qolmaydi
   await x.page.addInitScript(() => localStorage.clear()); await x.page.route("**/api/boot*", async (r) => { const response = await r.fetch(); await r.fulfill({ response, json: { ...(await response.json()), places: null } }); });
   await x.page.reload(); await x.page.getByText("Baylanıs joq", { exact: true }).waitFor(); await x.page.unroute("**/api/boot*"); await x.btn("Qayta urınıw").click(); await x.page.getByRole("navigation").waitFor(); await x.ctx.close();
 
+  log("ketma-ket bosishlar: aloqasiz ham, ilova yopilganda ham son to'g'ri qoladi");
+  const q = 44; await s.api(q, "GET", "/boot"); await s.api(q, "PATCH", "/me", { alphabet: "lat", role: "passenger", botOk: true }); await s.contact(q);
+  await s.api(q, "POST", "/posts", { kind: "pass", fromStop: 1, toStop: 3, people: 2, price: null, note: "" });
+  const y = await phone(q), more = y.page.getByRole("button", { name: /^\+1/ }), tap = async (n) => { for (let i = 0; i < n; i++) { await more.click(); await sleep(270); } };
+  await nav(y, "Daǵazam"); await more.waitFor(); await sleep(300);
+  await y.ctx.setOffline(true); await tap(5); await y.page.locator("text=/^2$/").first().waitFor({ timeout: 2500 }); await y.ctx.setOffline(false);
+  let sent = 0; await y.page.route("**/op", async (r) => { sent++; await sleep(1500); await r.continue(); });
+  await tap(3); assert.equal(sent, 1); await hide(y.page, true); await sleep(200); assert.equal(sent, 3); await hide(y.page, false);
+  await sleep(2000); assert.equal((await s.api(q, "GET", "/boot")).data.mine[0].people, 5); await y.page.locator("text=/^5$/").first().waitFor();
+
+  log("raqami boshqa hisobga o'tdi: qayta ulashguncha server bezovta qilinmaydi");
+  let lives = 0; y.page.on("websocket", () => lives++);
+  const from = { id: 45, is_bot: false, first_name: "x" }; await s.api(45, "GET", "/boot");
+  await fetch(`${s.base}/bot/webhook`, { method: "POST", headers: { "content-type": "application/json", "x-telegram-bot-api-secret-token": "local-secret" }, body: JSON.stringify({ update_id: 99999, message: { message_id: 1, date: 1, chat: { ...from, type: "private" }, from, contact: { phone_number: "998900000044", first_name: "x", user_id: 45 } } }) });
+  await y.btn(share).waitFor({ timeout: 15000 }); lives = 0; await sleep(6000); assert.equal(lives, 0);
+  await y.btn(share).click(); await y.page.getByRole("navigation").waitFor({ timeout: 9000 }); await sleep(500); assert.equal(lives, 1); await y.ctx.close();
+
   log("qayta ochish: tezlik va so'rovlar soni");
   const p2 = await p.ctx.newPage(); let api = 0;
   await p2.route("https://telegram.org/**", (r) => setTimeout(() => r.abort().catch(() => {}), 1500)); // Telegram skripti sekin, keyin umuman kelmaydi
   await p2.route("**/api/**", (r) => r.abort()); // server ham: ro'yxat endi Telegram skriptini kutmaydi, aloqa yo'qligi alohida beriladi
   t0 = Date.now(); await p2.goto(p.url, { waitUntil: "commit" }); await seats({ page: p2 }, 1).waitFor(); const seen = Date.now() - t0; console.log(`  saqlangan ro'yxat: ${seen} ms`); assert.ok(seen < 1000);
-  await p2.getByText("da saqlanǵan dizim").waitFor(); if (shots) await p2.screenshot({ path: `${shots}/17-aloqa-yoq.png` }); await p2.close();
+  await p2.getByText("da saqlanǵan dizim").waitFor(); if (shots) await p2.screenshot({ path: `${shots}/17-aloqa-yoq.png` });
+  // Fonda server so'ralmaydi, ekranga qaytganda darhol so'raladi
+  let asked = 0; p2.on("request", (r) => { if (r.url().includes("/api/")) asked++; });
+  await hide(p2, true); await p2.evaluate(() => dispatchEvent(new Event("online"))); await sleep(400); assert.equal(asked, 0); await hide(p2, false); await sleep(400); assert.ok(asked > 0);
+  // Sessiya eskirgan, Telegram skripti esa kelmagan: yopish tugmasi baribir ishlaydi
+  await p2.addInitScript(() => { window.TelegramWebviewProxy = { postEvent: (n) => { (window.__sent ??= []).push(n); } }; }); await p2.unroute("**/api/**"); await p2.route("**/api/**", (r) => r.fulfill({ status: 401, json: { e: "auth" } }));
+  await p2.reload({ waitUntil: "commit" }); await p2.getByRole("button", { name: "Qosımshanı jabıw" }).click(); assert.ok((await p2.evaluate(() => window.__sent)).includes("web_app_close")); await p2.close();
   p.page.on("request", (r) => { if (r.url().includes("/api/")) api++; }); p.page.on("websocket", () => api++);
   await p.page.reload(); await seats(p, 1).waitFor(); await sleep(1500); console.log(`  server so'rovlari: ${api}`); assert.ok(api <= 5);
 

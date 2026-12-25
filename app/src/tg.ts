@@ -23,8 +23,11 @@ const saved = () => { try { return JSON.parse(sessionStorage.getItem("__telegram
 /** SDK ham aynan shu qiymatni beradi, lekin uni kutish shart emas */
 export const initData = hash.get("tgWebAppData") || saved().tgWebAppData || "";
 export const insideTelegram = !!initData;
+/** Telegram'ga SDK'siz xabar */
+const post = (e: string) => { try { (window as { TelegramWebviewProxy?: { postEvent(e: string, d: string): void } }).TelegramWebviewProxy?.postEvent(e, "{}"); } catch { /* SDK kelgach o'zi qiladi */ } };
 /** Telegram'ning kutish ekranini SDK'ni kutmay yopadi */
-export const shown = () => { try { (window as { TelegramWebviewProxy?: { postEvent(e: string, d: string): void } }).TelegramWebviewProxy?.postEvent("web_app_ready", "{}"); } catch { /* SDK o'zi yopadi */ } };
+export const shown = () => post("web_app_ready");
+export const closeApp = () => (app ? app.close() : post("web_app_close"));
 
 /** Bitta telefonda bir nechta Telegram hisobi bo'lishi mumkin: saqlangan ma'lumot har biriga alohida */
 export const userKey = (() => {
