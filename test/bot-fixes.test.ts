@@ -251,7 +251,7 @@ describe("Sender uyg'onishi", () => {
 describe("limit va kuzatuv", () => {
   it("90% da eslatmalar to'xtaydi, boshqaruv xabari va muddat ishlaydi", async () => {
     const post = await asked(); await drain(); expect(asks()).toHaveLength(1);
-    await driver(2); await saveUsage(env, { at: nowSec(), day: new Date().toISOString().slice(0, 10), write: 91_000 }, nowSec());
+    await driver(2); await saveUsage(env, { at: nowSec(), day: new Date(Date.now()).toISOString().slice(0, 10), write: 91_000 }, nowSec());
     const b = (await taxi(2)).data.post; await drain(); expect(posts(2)).toHaveLength(1);
     clock(b.exp - 60); await saveUsage(env, { at: nowSec(), day: new Date(Date.now()).toISOString().slice(0, 10), write: 91_000 }, nowSec());
     await tick(env); await drain(); expect(asks(2)).toHaveLength(0); expect(await one("SELECT count(*) AS n FROM outbox WHERE user_id = 2")).toEqual({ n: 0 });

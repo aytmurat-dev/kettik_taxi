@@ -1,7 +1,7 @@
 import { applyD1Migrations, reset } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { beforeEach, vi } from "vitest";
-import { resetCalm, telegram } from "./helpers";
+import { clock, resetCalm, telegram } from "./helpers";
 
 beforeEach(async () => {
   vi.restoreAllMocks();
@@ -10,4 +10,6 @@ beforeEach(async () => {
   telegram.reset();
   resetCalm();
   vi.spyOn(globalThis, "fetch").mockImplementation(telegram.fetch as typeof fetch);
+  // Doim tushdan (UTC, ertangi kun): kunlik hisoblagich yarim tunda almashadi, aks holda soatni suradigan testlar kechasi yiqiladi
+  clock((Math.floor(Date.now() / 86400_000) + 1.5) * 86400);
 });
